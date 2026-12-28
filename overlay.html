@@ -53,7 +53,7 @@ function fitNames(s){
    const text=document.createElement('span');text.textContent=p.name;text.className='piece';span.append(text);
    if(a.results&&p.last_result){
     const j=['win','draw','loss'].indexOf(p.last_result);
-    const result=document.createElement('span');result.className='piece';result.textContent=' '+({symbol:['✓','=','×'],number:['1','½','0'],letter:['G','B','M']})[a.resultStyle][j];result.style.color=a[p.last_result];result.style.fontSize=a.resultScale+'%';position(result,a,'result',scale);span.append(result)
+    const result=document.createElement('span');result.className='piece match-result';span.append(document.createTextNode('\u00a0'));result.textContent=({symbol:['✓','=','×'],number:['1','½','0'],letter:['G','B','M']})[a.resultStyle][j];result.style.color=a[p.last_result];result.style.fontSize=a.resultScale+'%';position(result,a,'result',scale);span.append(result)
    }
    const flash=flashes.get(pid(p));
    if(flash&&flash.until>Date.now()&&a.effect!=='off'){
@@ -95,20 +95,26 @@ function render(s){
  g.titleSize*=a.titleScale/100;g.subSize*=a.subtitleScale/100;if(!vertical)g.markSize*=a.logoScale/100;
  for(const [id,k] of [['title','title'],['subtitle','subtitle'],['mark','logo'],['logo-image','logo']])position($(id),a,k,scale);
  for(const [k,v] of Object.entries({'--w':g.w,'--h':g.h,'--col-gap':g.colGap,'--pad-x':g.padX,'--pad-y':g.padY,'--row-gap':g.rowGap,'--inner-gap':g.innerGap,'--size':Math.max(1,g.size),'--mark-size':g.markSize,'--title-size':g.titleSize,'--sub-size':g.subSize}))band.style.setProperty(k,v+'px');
- const alpha=Math.round(s.opacity*2.55).toString(16).padStart(2,'0');band.style.background=a.gradient?'linear-gradient(115deg,'+s.background+alpha+','+a.endColor+alpha+')':s.background+alpha;band.style.setProperty('--accent',s.accent);
- const brand=$('brand'),mode=s.logo_mode||'knight';
- const visible=s.center_visible!==false&&(mode!=='none'||(s.show_title!==false&&s.title)||(s.show_subtitle!==false&&s.subtitle));
+ const alpha=Math.round(s.opacity*2.55).toString(16).padStart(2,'0');const clear=a.clearBG||s.opacity===0;
+ band.style.borderTopColor=clear?'transparent':'';
+ band.style.borderBottomColor=clear?'transparent':'';
+ band.style.background=clear?'transparent':a.gradient?'linear-gradient(115deg,'+s.background+alpha+','+a.endColor+alpha+')':s.background+alpha;band.style.setProperty('--accent',s.accent);
+ const brand=$('brand'),mode=a.hideLogo?'none':(s.logo_mode||'knight');
+ const showTitle=!a.hideText&&s.show_title!==false&&!!s.title;
+ const showSub=!a.hideText&&s.show_subtitle!==false&&!!s.subtitle;
+ const empty=mode==='none'&&!showTitle&&!showSub;
+ const visible=s.center_visible!==false&&(!empty||((a.hideText||a.hideLogo)&&!vertical));
  brand.hidden=!visible;
  const center=Math.max(12,Math.min(50,Number(s.center_width??27.5)));
  band.style.gridTemplateColumns=visible?`minmax(0,1fr) minmax(0,${2*center/(100-center)}fr) minmax(0,1fr)`:'repeat(2,minmax(0,1fr))';
- brand.style.borderColor=s.center_dividers===false?'transparent':'#ffffff31';
+ brand.style.borderColor=clear||empty||s.center_dividers===false?'transparent':'#ffffff31';
  band.style.color=s.names_color||'#ffffff';brand.style.color=s.brand_color||'#ffffff';
  $('subtitle').style.color=s.brand_color?(s.brand_color+'bd'):'#ffffffbd';
  $('mark').hidden=mode!=='knight';const img=$('logo-image');img.hidden=mode!=='image'||!s.logo_id;
  if(!img.hidden){const src='/logos/'+s.logo_id;if(img.getAttribute('src')!==src){img.src=src;}}
  else img.removeAttribute('src');
- $('title').textContent=s.title;$('title').hidden=s.show_title===false||!s.title;
- $('subtitle').textContent=s.subtitle;$('subtitle').hidden=s.show_subtitle===false||!s.subtitle;
+ $('title').textContent=s.title;$('title').hidden=!showTitle;
+ $('subtitle').textContent=s.subtitle;$('subtitle').hidden=!showSub;
  // Keep all visible brand elements inside the short OBS strip.
  brand.style.maxHeight=Math.max(1,vertical?g.h*.28:g.h-2*g.padY-3)+'px';
  const elements=[...brand.children].filter(e=>!e.hidden),available=Math.max(1,g.h-2*g.padY-3-(elements.length-1)*g.rowGap);

@@ -11,6 +11,8 @@ OBS için yerel satranç skor paneli. Başlangıçta örnek puanlar gösterilir.
 
 ## Yayın iş akışı
 
+Önizlemenin üstündeki Şeffaf zemin seçeneği düz veya gradyan arka planı ve çizgileri kaldırır. Kapatınca önceki zemin ve opaklık ayarları geri gelir. Orta yazıları gizle ve Logoyu gizle, başlıkları ve görseli silmeden saklar. Yatay şeritte ortadaki boşluğu başka bir OBS logosu için kullanabilirsin. Boşluğu da kaldırmak için Görünüm → Başlık ve logo → Orta bölümü göster seçeneğini kapat. Değişiklikleri Yayına uygula ile kaydet.
+
 - Panel teması üstteki menüden seçilir. Açık, Karanlık, Gradyan, Modern veya Orman seçimi aynı tarayıcıda hatırlanır. OBS görünümünü etkilemez.
 - Skorlar sekmesinde isimlere tıklayarak oyuncu bilgilerini düzenle. Manuel puan girişi otomatik kontrolü taslakta kapatır. **Yayına uygula** ayarları ve puanları kaydeder. İptal, kaydedilmemiş değişiklikleri siler.
 - **Kontrol et** taslağı da kaydeder ve seçili turnuvanın yayımlanan sonuçlarını doğrudan yayına aktarır. Başarılı kontrol sonrası Listede ara ile ülke, unvan, FIDE ID, isim ve puan aralığına göre filtrele. En çok 16 oyuncu eklenebilir.

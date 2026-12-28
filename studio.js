@@ -54,7 +54,7 @@ async function getHistory(){
 }
 async function commit(){
  if(!s||saving)return false;
- if(s.logo_mode==='image'&&!s.logo_id){notice('Önce bir logo seç.');return false}
+ if(s.center_visible&&!s.studio.hideLogo&&s.logo_mode==='image'&&!s.logo_id){notice('Önce bir logo seç.');return false}
  saving=true;epoch++;document.querySelector('main').inert=true;
  try{
   await api('/api/state',s);const d=await api('/api/state');dirty=false;live=d;loaded=true;load(d.state);statusView();await getHistory();notice('Yayına uygulandı');return true
@@ -116,8 +116,17 @@ function info(t){
 }
 document.addEventListener('pointerdown',e=>{if(e.target!==tipButton)hide()});addEventListener('scroll',hide,true);addEventListener('keydown',e=>{if(e.key==='Escape'){hide();if(modal.open)modal.close()}});$('sim').append(info('Bekleyen taslağı yayına uygular ve gerçek turnuva puanlarını getirir. Tekrar kontrol için en fazla 10 saniye beklenir.'));
 function save(){changed()}
+const layers=['clearBG','hideText','hideLogo'];
+$('layersInfo').append(info('Şeffaf zemin, arka planı ve çizgileri kaldırır. Orta yazılar ve logo gizlendiğinde kendi logon için yer kalır. Bu alanı kapatmak için Görünüm → Başlık ve logo → Orta bölümü göster seçeneğini kapat.'));
+for(const id of layers)$(id).onchange=()=>{
+ if(!s)return;
+ s.studio[id]=$(id).checked;changed();preview()
+};
 function preview(){
  if(!s)return;const a=s.studio,scene=a.mode==='scene',board=$('board'),frame=$('frame'),h=$('handle');
+ for(const id of layers){
+  const n=$(id);n.checked=!!a[id];n.disabled=id!=='clearBG'&&!s.center_visible
+ }
  $('canvas').classList.toggle('scene',scene);document.querySelector('aside').classList.toggle('large',scene);
  const w=board.clientWidth;
  frame.style.height=(scene?w*9/16:Math.max(48,Math.ceil(w*s.width_pct*s.height_ratio/10000)))+'px';

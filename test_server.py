@@ -90,6 +90,17 @@ class ScoreTests(unittest.TestCase):
         self.assertTrue(saved["studio"]["gradient"])
         self.assertFalse(saved["profiles"]["blitz"]["studio"]["gradient"])
 
+    def test_quick_overlay_controls(self):
+        keys=("clearBG","hideText","hideLogo")
+        old=s.clean({})
+        self.assertTrue(all(not old["studio"][k] for k in keys))
+        old["studio"].update(clearBG=True,hideText=True,hideLogo=True,gradient=True)
+        old.update(opacity=67,title="Test",logo_mode="knight")
+        new=s.clean(old)
+        self.assertTrue(all(new["profiles"]["rapid"]["studio"][k] for k in keys))
+        self.assertTrue(new["studio"]["gradient"])
+        self.assertEqual((new["opacity"],new["title"],new["logo_mode"]),(67,"Test","knight"))
+
     def test_defaults_and_validation(self):
         self.assertFalse(s.state["show_flags"])
         self.assertEqual(s.spec_for(s.state,"rapid")["chess_id"],"1562607")

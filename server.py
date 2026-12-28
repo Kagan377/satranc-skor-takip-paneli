@@ -50,6 +50,8 @@ def studio(raw):
     for k,opts in CHOICES.items():obj[k]=raw[k] if raw.get(k) in opts else opts[0]
     if "scoreFont" not in raw:obj["scoreFont"]="inherit"
     for k,d in COLORS.items():obj[k]=raw[k] if re.fullmatch("#[a-fA-F0-9]{6}",str(raw.get(k,""))) else d
+    for flag in ("clearBG","hideText","hideLogo"):
+        obj[flag]=bool(raw.get(flag,False))
     obj["gradient"]=bool(raw.get("gradient",False))
     obj["results"]=bool(raw.get("results",False))
     obj["x"]=min(obj["x"],1920-obj["w"]);obj["y"]=min(obj["y"],1080-obj["h"])
