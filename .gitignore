@@ -6,3 +6,4 @@ __pycache__/
 .DS_Store
 Thumbs.db
 *.zip
+.python-3.12.10-x64/

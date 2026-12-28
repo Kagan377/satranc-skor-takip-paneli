@@ -2,12 +2,23 @@ Skor Masası · V10
 
 OBS için yerel satranç skor paneli. Başlangıçta örnek puanlar gösterilir. Yayın öncesinde doğru turnuvayı seçip Kontrol et ile veriyi doğrula.
 
-Kurulum
+Windows 10/11 x64 · Python kurmana gerek yok
 
-1. Windows x64 taşınabilir paketini yazılabilir bir klasöre tamamen çıkar. SkorPaneli.exe dosyasını aç. Paket Python 3.12.10 içerir ve imzasızdır. GitHub kaynak kodu arşivini kullanıyorsan bilgisayarında Python 3 kurulu olmalı. Windows'ta BASLAT.bat, macOS veya Linux'ta python3 server.py ile başlat.
-2. Kontrol paneli http://127.0.0.1:8765/panel adresinde açılır. OBS'de istersen özel tarayıcı paneli olarak da ekleyebilirsin.
-3. OBS Tarayıcı kaynağına http://127.0.0.1:8765/overlay adresini ekle. Varsayılan şerit 800 × 144 piksel. Sahne modunda 1920 × 1080 kullan. Sunucuyu yayın boyunca açık tut.
-4. Eski sürümden geçerken önce eski sunucuyu kapat. skorlar.json dosyası ile logos klasörünü yedekle, yeni klasöre kopyala ve panel ile OBS kaynağını yenile. V9 profil JSON dosyaları içe aktarılabilir. Dosya biçimi uyumluluk için 9 olarak kalır.
+1. Güncel ZIP dosyasını indir (https://github.com/Kagan377/satranc-skor-takip-paneli/archive/refs/heads/main.zip) ve tamamını yazma iznin olan bir klasöre çıkar.
+2. Klasörü açıp BASLAT.bat dosyasına çift tıkla. Yayın boyunca açılan pencereyi açık tut.
+3. Tarayıcı kendiliğinden açılmazsa kontrol panelini aç (http://127.0.0.1:8765/panel).
+
+İlk açılışta başlatıcı varsa paketteki Python’u veya uyumlu bir Python 3.10+ kurulumunu kullanır. Bulamazsa Windows PowerShell ile python.org üzerinden taşınabilir Python 3.12.10 indirir, SHA-256 değerini doğrular ve yalnızca proje klasöründeki .python-3.12.10-x64 dizinine çıkarır. Bu indirme için internet gerekir. Sonraki açılışlarda aynı klasördeki dosyaları kullanır. Canlı skorlar için internet gerekir.
+
+OBS ayarları
+
+1. OBS Tarayıcı kaynağına http://127.0.0.1:8765/overlay adresini ekle. Varsayılan şerit 800 × 144 piksel. Sahne modunda 1920 × 1080 kullan. Sunucuyu yayın boyunca açık tut.
+2. Eski sürümden geçerken önce eski sunucuyu kapat. skorlar.json dosyası ile logos klasörünü yedekle, yeni klasöre kopyala ve panel ile OBS kaynağını yenile. V9 profil JSON dosyaları içe aktarılabilir. Dosya biçimi uyumluluk için 9 olarak kalır.
+
+Diğer başlatma seçenekleri
+
+- Ayrı bir taşınabilir Windows paketin varsa ZIP’i tamamen çıkarıp SkorPaneli.exe dosyasını aç. Bu imzasız paket Python 3.12.10 içerir. GitHub’daki Code → Download ZIP arşivinde EXE bulunmaz.
+- macOS ve Linux için Python 3 kurulu olmalı. Proje klasöründe python3 server.py komutunu çalıştır.
 
 Yayın iş akışı
 
