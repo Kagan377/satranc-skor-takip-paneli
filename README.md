@@ -1,2 +1,32 @@
-# satranc-skor-takip-paneli
-Canlı yayınlar için OBS satranç skor takip paneli.
+# Satranç Skor Takip Paneli
+
+Canlı satranç yayınları için OBS ile çalışan, yerel skor ve yayın görünümü kontrol paneli.
+
+## Özellikler
+
+- OBS Tarayıcı Kaynağı için şeffaf, boyutu ayarlanabilir skor şeridi.
+- Manuel puan düzenleme, oyuncu ekleme/çıkarma ve yayına göndermeden önce önizleme.
+- İstanbul 2026 Rapid Open ve Blitz Open için Chess-Results ve Lichess yayınlarından otomatik skor kontrolü.
+- 10, 15, 30 veya 60 saniyelik canlı kontrol aralığı, tek seferlik manuel kaynak kontrolü.
+- Eşit skorlu oyuncuları gruplama; alt satıra bölme veya kayan yazı.
+- 7 yazı tipi seçeneği, renkler, saydamlık, şerit ve yazı boyutu.
+- Orta başlık, alt başlık ve görsel ayrı ayrı değiştirilebilir/gizlenebilir. PNG, JPEG ve WebP logo yükleme; logo boyutu, orta bölüm genişliği ve ayırıcı çizgiler.
+- Varsayılan görünüme dönme; oyuncular, skorlar ve canlı veri ayarları korunur.
+
+## Kurulum
+
+1. GitHub'da **Code → Download ZIP** ile dosyaları indir ve tamamen çıkar.
+2. Python 3 kurulu olmalı. Windows'ta `BASLAT.bat` dosyasını aç. Linux/macOS'ta proje klasöründe `python3 server.py` çalıştır.
+3. Kontrol panelini aç: http://127.0.0.1:8765/panel
+4. OBS'de **Kaynaklar → + → Tarayıcı** ekle. Adres: http://127.0.0.1:8765/overlay
+5. Varsayılan kaynak boyutu 800 × 144 px; panelden şerit boyutu değiştirilebilir.
+
+İstersen kontrol panelini OBS'de özel tarayıcı paneli (Custom Browser Dock) olarak da ekleyebilirsin. Yayın sırasında sunucuyu açık tut.
+
+## Veri ve güvenlik
+
+Python standart kütüphanesiyle çalışır; ek Python paketi, hesap veya API anahtarı gerektirmez. Sunucu yalnızca `127.0.0.1` adresini dinler. Otomatik güncelleme ve manuel kaynak kontrolü Chess-Results ve Lichess'e istek gönderir. Puanlar kaynakların yayımladığı sonuçlara bağlı olduğundan gecikme veya eksik veri yaşanabilir. İlk açılıştaki örnek skorlar canlı veri değildir; güncel skorları almak için otomatik güncellemeyi aç veya kaynak kontrolünü başlat.
+
+Ayarlar ve skorlar yerel `skorlar.json` dosyasında, yüklenen görseller `logos/` klasöründe kalır. Bu dosya ve klasör depoya dahil edilmez. Önizleme değişiklikleri **Yayına uygula** düğmesiyle OBS'ye gönderilir. Görünümü sıfırlama, mevcut oyuncuları ve skorları değiştirmez.
+
+Yazı tiplerinin lisansları `fonts/` klasöründedir. Bu araç bağımsız bir projedir; FIDE, Chess.com, Chess-Results veya Lichess tarafından resmî olarak sunulan bir uygulama değildir.

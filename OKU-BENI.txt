@@ -1,0 +1,83 @@
+OBS SATRANÇ SKOR PANELİ
+=====================
+1. ZIP dosyasını tamamen çıkart.
+2. Python 3 yüklüyse BASLAT.bat'a çift tıkla. Değilse python.org/downloads
+   adresinden Python 3 kur (Add Python to PATH seçeneğini işaretle).
+   macOS/Linux: terminalden python3 server.py çalıştır.
+3. Kontrol paneli tarayıcıda açılır: http://127.0.0.1:8765/panel
+4. OBS > Sources/Kaynaklar > + > Browser/Tarayıcı ekle.
+   URL: http://127.0.0.1:8765/overlay
+   Width/Genişlik: 800, Height/Yükseklik: 144 (veya sahnene uygun).
+   Skor şeridini sürükleyerek yerleştir ve ölçekle.
+5. OBS içinden yönetmek istersen Docks > Custom Browser Docks
+   (Özel Tarayıcı Panelleri) bölümüne ayrı bir panel URL'si ekle:
+   http://127.0.0.1:8765/panel
+   Bu URL'yi sahne kaynağı olarak ekleme.
+6. Başlangıç puanları ekran görüntüsünden örnektir, canlı değildir.
+   Güncel puanlar için otomatik güncellemeyi aç, Rapid Open veya Blitz
+   Open seç, Yayına uygula. Durum alanında güncellemenin başarısını kontrol et.
+   Manuel modda isimleri/puanları düzenle, Yayına uygula.
+7. Son skorlar skorlar.json dosyasına kaydedilir. Yayın boyunca komut
+   penceresi açık kalmalıdır. Kapatınca ağ hizmeti durur.
+
+Veri: Chess-Results'taki İstanbul 2026 FIDE Open puan tablosu,
+Rapid turnuva numarası 1562607, Blitz turnuva numarası 1562609.
+Yalnızca kaynağın yayımladığı puanlar alınır; maç biter bitmez güncelleme
+garanti değildir. Varsayılan 60 saniyede bir canlı sonuç kontrolü yapılır (ayar değiştirilebilir). Kaynak erişilemezse
+veya oyuncu adı eşleşmezse son değerler korunur. Kaynak durumunu panelden
+takip et; özellikle turnuva geçişinde manuel doğrulama yap.
+Otomatik modda kaynak adlarını değiştirmediğinden emin ol.
+AI, ücretli API, hesap veya harici paket gerektirmez. Yerel sunucu sadece
+bu bilgisayarda kullanılabilir. Resmî bir FIDE uygulaması değildir.
+
+YAZI TİPLERİ: Görünüm bölümündeki Yazı tipi seçeneğinden 7 font arasından
+seçim yapıp Yayına uygula butonuna bas. Fontlar pakete dahildir;
+Windows font yüklemesi veya internet gerekmez. Lisanslar fonts klasöründedir.
+Güncelleme: ZIP içindeki dosyaları eski klasöre çıkar ve değiştir.
+Mevcut skorlar.json dosyanı silme. Sunucuyu kapatıp yeniden başlat,
+OBS tarayıcı kaynağını ve kontrol panelini yenile.
+Manuel kontrol düğmesi 10 saniyede bir kullanılabilir.
+
+ŞERİT BOYUTU: Görünüm bölümündeki şerit genişliği, yüksekliği ve yazı
+boyutu kaydırıcılarıyla ayarlanır. Şerit üst solda durur; dış alan
+tamamen şeffaftır. Varsayılan 800 px kaynakta 800 × 144 px şerit.
+OBS Tarayıcı kaynağında genişliği 800, yüksekliği 144 yaparsan kırmızı
+seçim kutusu da yalnızca şeridi kapsar. Kaynak yüksekliğini şerit
+yüksekliğinden küçük girmemeye dikkat et.
+
+MANUEL TEST: Bir oyuncunun puanını değiştirince taslak önizleme hemen
+güncellenir ve otomatik mod taslakta kapanır. Yayına uygula düğmesi
+gerçek OBS skorunu değiştirir. Kaynağı getir ve uygula düğmesi otomatik
+mod kapalıyken de son yayınlanmış gerçek puanları getirip uygular.
+Canlı veri alanı kaynak değerlerini, kontrol saatini ve değişiklikleri
+gösterir. Kaynak yayınlamadan skorlar değişmeyebilir.
+
+CANLI VERİ: Resmî son tur puanı Chess-Results, sonraki turun kesinleşen
+maç sonucu Lichess yayınındaki PGN üzerinden alınır. Yalnızca bir
+sonraki tur eklenir; resmî tablo ilerlediğinde çift puan eklenmez.
+Canlı yayın gecikmesi veya eksik masa verisi nedeniyle sonuç geç gelebilir.
+Panel hangi sonuçların canlı eklendiğini gösterir.
+
+UZUN OYUNCU GRUPLARI: Görünüm > Uzun oyuncu grupları bölümünde
+aynı skordaki isimleri alt satırlara böl (varsayılan en fazla 3) veya
+Kayan yazı seç. Kayma hızı ayarlanabilir; puan sabit kalır.
+
+HIZ AYARI: Canlı veri bölümünden 10, 15, 30 veya 60 saniye seçilebilir.
+Varsayılan 60 saniyedir. Resmî tablo gereksiz tekrarları azaltmak için
+daha seyrek kontrol edilir; canlı maç sonucu her seçilen aralıkta kontrol
+edilir. Ağ gecikmesi ve kaynakların yayın gecikmesi gerçek süreyi etkiler.
+
+HIZLI KONTROL: Chess-Results ve Lichess birbirini beklemeden kontrol
+edilir. Resmî tablo veya bir masa grubu cevap verdiğinde sonuçları
+geri kalan kaynakları beklemeden yayına uygular. Bağlantı ve kaynak
+yayın gecikmesine bağlı olarak cevap süresi hâlâ değişebilir.
+
+ORTA BÖLÜM: Görünüm > Orta bölüm alanından başlık ve alt başlığı
+değiştirebilir, ayrı ayrı gizleyebilir, varsayılan satranç simgesi yerine
+PNG/JPEG/WebP (en fazla 2 MB) yükleyebilir veya görseli kaldırabilirsin.
+Görsel boyutu, orta bölüm genişliği, başlık ve oyuncu adı renkleri,
+ayırıcı çizgiler ve orta bölümü tamamen gizleme seçenekleri bulunur.
+Önizlemede anında görünür; Yayına uygula ile OBS'ye aktar.
+Varsayılan görünümü geri yükle düğmesi ilk tasarımı geri getirir,
+oyunculara, skorlara ve canlı veri ayarlarına dokunmaz.
+Yüklenen görseller yerel logos/ klasöründe saklanır.
