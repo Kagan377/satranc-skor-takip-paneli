@@ -1,6 +1,20 @@
-# Satranç Skor Takip Paneli · v8
+# Satranç Skor Takip Paneli · v9
 
 Canlı satranç yayınları için OBS ile çalışan, yerel skor ve yayın görünümü kontrol paneli.
+
+## V9 ile yayın hazırlama
+
+Windows x64 taşınabilir pakette ZIP'in tamamını yazılabilir bir klasöre çıkar ve SkorPaneli.exe dosyasına çift tıkla. Pakette Python 3.12.10 çalışma ortamı bulunur. Sunucunun konsolunu yayın boyunca açık tut. Uygulama imzasızdır. GitHub kaynak arşivini kullananlar için Python ile kurulum aşağıdadır.
+
+- **Yerleşim**. Kompakt şerit varsayılan ayardır. Sahne modunda OBS tarayıcı kaynağını 1920 × 1080 yap. Paneli sürükle veya sağ alt köşeden boyutlandır. Ekran görüntüsü eklersen düzenleyicide çakışmaları gözle kontrol edebilirsin. Referans görseli kaydedilmez, OBS'ye gönderilmez. Diğer OBS kaynakları bağımsız kalır.
+- **Görünüm**. Klasik, Modern, Minimal ve Dikey şablonları deneyebilirsin. Bileşen menüsünden isim, puan, bayrak, sonuç, başlık, alt başlık veya logonun boyut ve kaydırma ayarlarını seç. Büyük kaydırmalar içeriği kırpabilir. Sonucu önizlemede kontrol edip Yayına uygula düğmesine bas.
+- **Efektler**. Puan artışını renkli vurgu veya kaydırmayla göster. Son maç simgeleri yalnızca Lichess'te tanınan tamamlanmış oyunlar için hesaplanır. Sonuç seçeneğini açtıktan sonra kaynak kontrolünü çalıştır. Sadece puan tablosu olan etkinliklerde sonuç tahmin edilmez. Bu seçenekler ilk açılışta kapalıdır.
+- **Oyuncu arama**. Önce Oyuncuları ve skorları kontrol et düğmesini kullan. Oyuncular bölümünde turnuva listesini aç, isim veya FIDE ID ile ara. Federasyon, unvan ve puan aralığıyla filtreleyip tek tek ya da toplu ekle. Profil başına en fazla 16 oyuncu gösterilir.
+- **Bağlantı**. Panel son tablo ve liste alım zamanını, varsa Lichess denemelerinin süresini ve hatalarını gösterir. Bunlar maçın bitişinden yayına kadar geçen süreyi ölçmez.
+- **Geçmiş**. Her turnuvada son 30 oyuncu listesi veya skor değişikliği yerel olarak saklanır. Geri alma bir önceki listeyi ve puanları yükleyip otomatik takibi durdurur. Taslağı önce kaydet veya yenileyerek iptal et.
+- **Profil aktarımı**. Dışa aktarılan JSON dosyası tüm turnuva ayarlarını, oyuncuları, puanları ve kullanılan özel logoları içerir. Paylaşmadan önce içeriği kontrol et. İçe aktarma tüm profilleri taslakta değiştirir ve otomatik kontrolü kapatır. Önce kendi yedeğini al. Skor geçmişi aktarılmaz.
+
+V8'den geçerken eski sunucuyu kapat, skorlar.json ve logos klasörünü yedekle ve yeni klasöre kopyala. Panel ve OBS tarayıcı kaynağını yenile.
 
 ## Özellikler
 
@@ -16,7 +30,7 @@ Canlı satranç yayınları için OBS ile çalışan, yerel skor ve yayın gör�
 - Orta başlık, alt başlık ve görsel ayrı ayrı değiştirilebilir/gizlenebilir. PNG, JPEG ve WebP logo yükleme; logo boyutu, orta bölüm genişliği ve ayırıcı çizgiler.
 - Varsayılan görünüme dönme; oyuncular, skorlar ve canlı veri ayarları korunur.
 
-## Kurulum
+## Kaynak koddan kurulum
 
 1. GitHub'da **Code → Download ZIP** ile dosyaları indir ve tamamen çıkar.
 2. Python 3 kurulu olmalı. Windows'ta `BASLAT.bat` dosyasını aç. Linux/macOS'ta proje klasöründe `python3 server.py` çalıştır.

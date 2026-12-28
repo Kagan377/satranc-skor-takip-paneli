@@ -20,12 +20,45 @@ class ScoreTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.patches=[patch.object(s,"STATE_FILE",Path(self.tmp.name)/"skorlar.json"),patch.object(s,"state",s.clean(s.DEFAULT)),patch.object(s,"status",s.fresh_status()),patch.object(s,"generation",0),patch.object(s,"OFFICIAL_CACHE",{}),patch.object(s,"ROSTER_CACHE",{}),patch.object(s,"LIVE_CACHE",{})]
+        self.patches=[patch.object(s,"history",{}),patch.object(s,"directory",{}),patch.object(s,"STATE_FILE",Path(self.tmp.name)/"skorlar.json"),patch.object(s,"state",s.clean(s.DEFAULT)),patch.object(s,"status",s.fresh_status()),patch.object(s,"generation",0),patch.object(s,"OFFICIAL_CACHE",{}),patch.object(s,"ROSTER_CACHE",{}),patch.object(s,"LIVE_CACHE",{})]
         for p in self.patches:
             p.start();self.addCleanup(p.stop)
         self.rank,self.r,_,_=s.parse_table(RANK)
         self.roster,_,_,_=s.parse_table(ROSTER,True)
         self.enriched=s.enrich_ranking(self.rank,self.roster)
+
+    def test_studio_bounds(self):
+        a=s.studio({"mode":"scene","w":800,"h":120,"x":1800,"y":1070,"effect":"bad","flash":"oops"})
+        self.assertEqual((a["x"],a["y"]),(1120,960))
+        self.assertEqual(a["effect"],"off")
+        self.assertEqual(a["flash"],s.COLORS["flash"])
+        self.assertEqual(s.clean({"players":[]})["studio"]["mode"],"strip")
+
+    def test_results_and_history(self):
+        s.state=s.clean({**s.DEFAULT,"players":[player("Ada","Example, Ada","1001")]})
+        spec=s.spec_for(s.state)
+        row=self.enriched[0]
+        game=(s.name_key(row["name"]),s.name_key("Black, Example"),.5,.5)
+        s.LIVE_CACHE[s.live_key(spec,3)]={"demo":[game]}
+        base=([row],2,None,True,1,None)
+        s.apply_source(spec,0,base,None)
+        p=s.state["players"][0]
+        self.assertEqual((p["score"],p["last_result"],p["result_round"]),(2.5,"draw",3))
+        s.apply_source(spec,0,base,None)
+        self.assertEqual(len(s.history["rapid"]),1)
+        self.assertEqual(s.history["rapid"][0]["players"][0]["score"],0)
+        s.apply_source(spec,0,([{**row,"score":2.5}],3,None,True,2,None),None)
+        self.assertEqual(p["score"],2.5)
+        self.assertEqual(p["last_result"],"draw")
+
+    def test_source_unavailable_preserves_manual(self):
+        s.state=s.clean({**s.DEFAULT,"players":[player(fide_id="1001",score=5)]})
+        s.apply_source(s.spec_for(s.state),0,([self.enriched[0]],2,None,True,1,"Resmî tabloya ulaşılamadı"),None)
+        self.assertEqual(s.state["players"][0]["score"],5)
+
+    def test_title_filter_metadata(self):
+        rows=s.parse_table('<table><tr><th>No.</th><th></th><th>Name</th><th>FED</th></tr><tr><td>1</td><td>GM</td><td>Ada Example</td><td>TUR</td></tr></table>',True)[0]
+        self.assertEqual((rows[0]["title"],rows[0]["fed"]),("GM","TUR"))
 
     def test_defaults_and_validation(self):
         self.assertFalse(s.state["show_flags"])

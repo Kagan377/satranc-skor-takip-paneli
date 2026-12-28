@@ -6,6 +6,7 @@
 .names{min-width:0;flex:1;overflow:hidden;white-space:nowrap;position:relative}.name-text{display:inline-block;white-space:nowrap}.ticker-track{display:inline-flex;width:max-content;gap:var(--ticker-gap,24px);will-change:transform;animation:score-ticker var(--ticker-duration,12s) linear infinite}.ticker-track .name-text{flex:none}@keyframes score-ticker{from{transform:translateX(0)}to{transform:translateX(calc(0px - var(--ticker-distance,100px)))}}.points{flex-shrink:0;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums;min-width:1.65em;text-align:right}
 .brand{min-width:0;max-height:100%;text-align:center;border-left:1px solid #ffffff31;border-right:1px solid #ffffff31;padding:0 var(--inner-gap,8px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--row-gap,3px);overflow:hidden}
 .logo-image{display:block;object-fit:contain;max-width:100%;height:var(--mark-size);width:auto;max-height:100%;flex-shrink:1;min-height:0}.player-flag{display:inline-block;width:1.25em;height:.9375em;vertical-align:-.08em;margin-right:.14em;background-image:url(/flags.png);background-repeat:no-repeat;border-radius:.08em}.mark{font-family:Arial,Helvetica,sans-serif;font-size:var(--mark-size,16px);line-height:1;color:var(--accent)}#title{font-size:var(--title-size,16px);font-weight:800;line-height:1.06;letter-spacing:.015em;overflow-wrap:anywhere;max-width:100%}#subtitle{font-size:var(--sub-size,10px);color:#ffffffbd;letter-spacing:.06em;line-height:1.12;max-width:100%;overflow-wrap:anywhere}
+.piece{display:inline-block;position:relative}.delta{display:inline-block;color:var(--flash);font-size:.72em;margin-left:.15em;animation:fade var(--time) both}.slide{animation:slide var(--time) both}.pulse{animation:pulse var(--time) both}@keyframes pulse{25%{color:var(--flash);text-shadow:0 0 .4em var(--flash)}}@keyframes slide{0%{transform:translateY(.4em);opacity:.35}25%{color:var(--flash);transform:none;opacity:1}}@keyframes fade{0%,70%{opacity:1}100%{opacity:0}}#band.vertical{display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:var(--row-gap)}.vertical .brand{order:-1;border:0;margin-bottom:.5em}.vertical .side{flex:none}
 </style></head><body><div id="band"><div class="side" id="left"></div><div class="brand" id="brand"><div id="mark" class="mark">♞</div><img id="logo-image" class="logo-image" hidden alt=""><div id="title"></div><div id="subtitle"></div></div><div class="side" id="right"></div></div><script>
 const $=id=>document.getElementById(id);let last='',previewState=null,renderVersion=0,flagMeta=null,flagMap={};
 fetch('/flags.json').then(r=>r.json()).then(d=>{flagMeta=d;flagMap=Object.fromEntries(d.countries.map(x=>[x.code,x]));if(previewState)render(previewState);else if(last)render(JSON.parse(last))}).catch(()=>{});
@@ -38,12 +39,27 @@ function makeRows(s){
  }
  return [rows.slice(0,mid),rows.slice(mid)];
 }
+let prevScores={},prevEvent,flashes=new Map();
+function pid(p){return p.fide_id||p.source||p.name}
+function position(node,a,k,scale){
+ node.style.position='relative';node.style.left=a[k+'X']*scale+'px';node.style.top=a[k+'Y']*scale+'px';
+}
 function fitNames(s){
+ const a=s.studio,scale=a.mode==='scene'?innerWidth/1920:innerWidth/800;
  for(const n of document.querySelectorAll('.names')){
-  n.style.fontSize='';n.replaceChildren();const span=document.createElement('span');span.className='name-text';
+  n.style.fontSize='var(--local-size)';n.replaceChildren();const span=document.createElement('span');span.className='name-text';
   (n.players||[]).forEach((p,i)=>{if(i)span.append(document.createTextNode(', '));let code=p.flag_country==='auto'?p.country:p.flag_country;
-   if(s.show_flags&&flagMeta&&flagMap[code]){const meta=flagMap[code],f=document.createElement('span');f.className='player-flag';f.title=meta.name;f.setAttribute('aria-label',meta.name);f.style.backgroundSize=(flagMeta.cols*100)+'% '+(flagMeta.rows*100)+'%';f.style.backgroundPosition=(100*meta.x/(flagMeta.cols-1))+'% '+(100*meta.y/(flagMeta.rows-1))+'%';span.append(f)}
-   span.append(document.createTextNode(p.name))});n.append(span);
+   if(s.show_flags&&flagMeta&&flagMap[code]){const meta=flagMap[code],f=document.createElement('span');f.className='player-flag';f.title=meta.name;f.setAttribute('aria-label',meta.name);f.style.backgroundSize=(flagMeta.cols*100)+'% '+(flagMeta.rows*100)+'%';f.style.backgroundPosition=(100*meta.x/(flagMeta.cols-1))+'% '+(100*meta.y/(flagMeta.rows-1))+'%';position(f,a,'flag',scale);f.style.fontSize=a.flagScale+'%';span.append(f)}
+   const text=document.createElement('span');text.textContent=p.name;text.className='piece';span.append(text);
+   if(a.results&&p.last_result){
+    const j=['win','draw','loss'].indexOf(p.last_result);
+    const result=document.createElement('span');result.className='piece';result.textContent=' '+({symbol:['✓','=','×'],number:['1','½','0'],letter:['G','B','M']})[a.resultStyle][j];result.style.color=a[p.last_result];result.style.fontSize=a.resultScale+'%';position(result,a,'result',scale);span.append(result)
+   }
+   const flash=flashes.get(pid(p));
+   if(flash&&flash.until>Date.now()&&a.effect!=='off'){
+    text.classList.add(a.effect);const d=document.createElement('span');d.className='delta';d.textContent='+'+fmt(flash.delta);span.append(d);
+    d.onanimationend=()=>d.remove()
+   }});n.append(span);
   const room=n.clientWidth,natural=span.getBoundingClientRect().width;
   if(room<=0||natural<=room+1)continue;
   if(s.group&&s.names_mode==='scroll'){
@@ -60,7 +76,24 @@ function fitNames(s){
 function render(s){
  document.body.style.setProperty('--score-font',s.font||'Arial');
  const sets=makeRows(s),count=Math.max(sets[0].length,sets[1].length,1),version=++renderVersion;
+ const a=s.studio,scene=a.mode==='scene',scale=scene?innerWidth/1920:innerWidth/800,vertical=a.layout==='vertical';
  const g=geometry(s,innerWidth,innerHeight,count),band=$('band');
+ if(prevEvent!==s.event){prevScores={};flashes.clear()}
+ for(const p of s.players){const key=pid(p),delta=Number(String(p.score).replace(',','.'))-prevScores[key];if(delta>0&&a.effect!=='off')flashes.set(key,{delta,until:Date.now()+a.duration})}
+ prevEvent=s.event;prevScores=Object.fromEntries(s.players.map(p=>[pid(p),Number(String(p.score).replace(',','.'))]));
+ if(scene){
+  const w=a.w*scale,h=a.h*scale;
+  Object.assign(g,geometry({...s,width_pct:100,height_ratio:h/w*100},w,h,count),{w,h});
+ }
+ band.classList.toggle('vertical',vertical);band.style.left=(scene?a.x*scale:0)+'px';band.style.top=(scene?a.y*scale:0)+'px';
+ band.style.borderRadius=a.radius*scale+'px';band.style.setProperty('--time',a.duration+'ms');band.style.setProperty('--flash',a.flash);
+ if(vertical){
+  g.padY=g.h*.035;g.rowGap=g.h*.009;g.size=Math.min(g.w*.085,g.h*.55/Math.max(1,sets.flat().length))*s.text_pct/100;
+  g.markSize=Math.min(g.w*.2,g.h*a.logoScale/1000*s.logo_scale/17);g.titleSize=g.w*.055;g.subSize=g.w*.036;
+ }
+ g.size=Math.min(g.size,g.h*(vertical?.57:.82)/Math.max(1,vertical?sets.flat().length:count)*100/Math.max(100,a.namesScale,a.scoreScale,a.flagScale*s.show_flags,a.resultScale*a.results));
+ g.titleSize*=a.titleScale/100;g.subSize*=a.subtitleScale/100;if(!vertical)g.markSize*=a.logoScale/100;
+ for(const [id,k] of [['title','title'],['subtitle','subtitle'],['mark','logo'],['logo-image','logo']])position($(id),a,k,scale);
  for(const [k,v] of Object.entries({'--w':g.w,'--h':g.h,'--col-gap':g.colGap,'--pad-x':g.padX,'--pad-y':g.padY,'--row-gap':g.rowGap,'--inner-gap':g.innerGap,'--size':Math.max(1,g.size),'--mark-size':g.markSize,'--title-size':g.titleSize,'--sub-size':g.subSize}))band.style.setProperty(k,v+'px');
  band.style.background=s.background+Math.round(s.opacity*2.55).toString(16).padStart(2,'0');band.style.setProperty('--accent',s.accent);
  const brand=$('brand'),mode=s.logo_mode||'knight';
@@ -77,10 +110,10 @@ function render(s){
  $('title').textContent=s.title;$('title').hidden=s.show_title===false||!s.title;
  $('subtitle').textContent=s.subtitle;$('subtitle').hidden=s.show_subtitle===false||!s.subtitle;
  // Keep all visible brand elements inside the short OBS strip.
- brand.style.maxHeight=Math.max(1,g.h-2*g.padY-3)+'px';
+ brand.style.maxHeight=Math.max(1,vertical?g.h*.28:g.h-2*g.padY-3)+'px';
  const elements=[...brand.children].filter(e=>!e.hidden),available=Math.max(1,g.h-2*g.padY-3-(elements.length-1)*g.rowGap);
  if(mode==='image'&&elements.length>1)img.style.maxHeight=Math.round(available*(elements.length===3?.52:.68))+'px';else img.style.maxHeight=available+'px';
- ['left','right'].forEach((id,i)=>{$(id).replaceChildren(...sets[i].map(r=>{let row=document.createElement('div');row.className='row';let n=document.createElement('span');n.className='names';n.players=r.names;n.dataset.label=r.names.map(p=>p.name).join(', ');n.textContent=n.dataset.label;let p=document.createElement('span');p.className='points';p.textContent=fmt(r.score);row.append(n,p);return row;}));});
+ ['left','right'].forEach((id,i)=>{$(id).replaceChildren(...sets[i].map(r=>{let row=document.createElement('div');row.className='row';let n=document.createElement('span');n.className='names';n.players=r.names;n.dataset.label=r.names.map(p=>p.name).join(', ');n.textContent=n.dataset.label;let p=document.createElement('span');p.className='points';p.textContent=fmt(r.score);n.style.textAlign=a.align;n.style.setProperty('--local-size',a.namesScale+'%');position(n,a,'names',scale);position(p,a,'score',scale);p.style.fontSize=a.scoreScale+'%';p.style.fontFamily=a.scoreFont==='inherit'?'inherit':a.scoreFont;row.append(n,p);return row;}));});
  band.style.visibility='visible';
  function fitBrand(){
   if(brand.hidden)return;
