@@ -44,12 +44,13 @@ for part in ("names","score","flag","result","title","subtitle","logo"):
     for suffix in ("X","Y","Scale"):
         RANGES[part+suffix]=(40,180,100) if suffix=="Scale" else (-400,400,0)
 CHOICES={"mode":["strip","scene"],"layout":["horizontal","vertical"],"effect":["off","pulse","slide"],"align":["left","center","right"],"resultStyle":["symbol","number","letter"],"scoreFont":list(FONT_FAMILIES)+["inherit"]}
-COLORS={"flash":"#b9f29d","win":"#9de2b3","draw":"#f4d58b","loss":"#ff9999"}
+COLORS={"endColor":"#142b24","flash":"#b9f29d","win":"#9de2b3","draw":"#f4d58b","loss":"#ff9999"}
 def studio(raw):
     obj={k:max(a,min(b,int(raw.get(k,d)))) for k,(a,b,d) in RANGES.items()}
     for k,opts in CHOICES.items():obj[k]=raw[k] if raw.get(k) in opts else opts[0]
     if "scoreFont" not in raw:obj["scoreFont"]="inherit"
     for k,d in COLORS.items():obj[k]=raw[k] if re.fullmatch("#[a-fA-F0-9]{6}",str(raw.get(k,""))) else d
+    obj["gradient"]=bool(raw.get("gradient",False))
     obj["results"]=bool(raw.get("results",False))
     obj["x"]=min(obj["x"],1920-obj["w"]);obj["y"]=min(obj["y"],1080-obj["h"])
     return obj
@@ -234,23 +235,29 @@ def parse_table(html, roster=False):
     updated=re.search(r"Last\s+update\s*(\d{1,2}\.\d{1,2}\.\d{4}\s+\d{1,2}:\d{2}(?::\d{2})?)",words,re.I)
     if round_num is not None and any(r["score"] is not None and r["score"]>round_num for r in records):round_num=None
     # Explicit pagination/count shortfall means absence must not be inferred.
-    partial=bool(re.search(r"\bPage\s+\d+\s+(?:of|/)\s+(?:[2-9]|[1-9]\d+)\b|Next page",words,re.I))
+    partial=bool(re.search(r"\bPage\s+\d+\s+(?:of|/)\s+(?:[2-9]|[1-9]\d+)\b|Next page|Show\s+complete\s+list",words,re.I))
     total=re.search(r"(?:Number of players|Total players|Participants)\s*:?\s*(\d+)",words,re.I)
     if total and int(total.group(1))>len(records):partial=True
+    if roster and records and all(v["start"] for v in records):
+        if max(int(v["start"]) for v in records)>len(records):partial=True
     return records,round_num,updated.group(1) if updated else None,not partial
 def fetch_table(spec,roster=False):
-    errors=[]
-    for host in ("s3.chess-results.com","chess-results.com"):
+    errors=[];incomplete=None
+    for host,expand in (("s3.chess-results.com",True),("chess-results.com",True),("s3.chess-results.com",False),("chess-results.com",False)):
         url=f"https://{host}/tnr{spec['chess_id']}.aspx?lan=1&art={0 if roster else 1}&flag=30"
+        if expand:url+=f"&tno={spec['chess_id']}&zeilen=99999"
         try:
             req=urllib.request.Request(url,headers={"User-Agent":"OBSChessScore/1.0","Accept":"text/html","Cache-Control":"no-cache","Pragma":"no-cache"})
             with urllib.request.urlopen(req,timeout=6) as r:
                 html=r.read(6_000_000).decode(r.headers.get_content_charset() or "utf-8",errors="replace")
-            return parse_table(html,roster)
+            result=parse_table(html,roster)
+            if result[3]:return result
+            if incomplete is None or len(result[0])>len(incomplete[0]):incomplete=result
         except urllib.error.HTTPError as ex:
             if ex.code==429:raise ValueError("Chess-Results hız sınırı; sonraki kontrolde tekrar denenecek.")
             errors.append(str(ex))
         except Exception as ex:errors.append(str(ex))
+    if incomplete:return incomplete
     raise ValueError("Kaynak okunamadı: "+errors[-1][:160])
 def fetch_cached(spec,interval,force=False):
     key=spec["chess_id"];cached=OFFICIAL_CACHE.get(key)
@@ -424,6 +431,8 @@ def apply_source(spec,token,base,roster_data,complete=True,progress=None,baselin
         if token!=generation or state["event"]!=spec["key"]:return
         ranking,r,source_updated,_,official_checked,official_note=base if base else ([],None,None,False,None,ranking_error)
         roster,_,_,full,roster_checked,roster_fresh,roster_note=roster_data if roster_data else ([],None,None,False,None,False,"Katılımcı listesi bekleniyor…")
+        if not full and roster:roster_note="Liste kısmi. Eşleşmeyen oyuncular gizlenmedi."
+        if base and not base[3]:official_note=(official_note or "")+" Puan tablosu kısmi."
         if r is not None and status["round"] is not None and r<status["round"]:raise ValueError("Kaynak eski tur döndürdü; önceki skorlar korundu.")
         ranking=enrich_ranking(ranking,roster)
         if ranking or roster:
@@ -494,10 +503,13 @@ def run_cycle(spec,token,interval,forced):
             with cycle_lock:current["base"]=fresh;publish()
         except Exception as ex:
             fresh=None;current["error"]=str(ex)
+        next_live=None
+        if fresh and fresh[1] is not None and (not live or initial[1]!=fresh[1]):
+            next_live=pool.submit(live_job,fresh[1])
         new_roster=rf.result()
         with cycle_lock:current["roster"]=new_roster;publish()
         if live:live.result()
-        if fresh and fresh[1] is not None and (not live or initial[1]!=fresh[1]):live_job(fresh[1])
+        if next_live:next_live.result()
         if fresh and fresh[1] and spec["anchors"] and state["studio"]["results"] and live_key(spec,fresh[1]) not in LIVE_CACHE and time.time()>=LICHESS_BACKOFF:
             enrich_live(spec,fresh[1]-1)
         if not current["base"] and not current["roster"][5]:raise ValueError(current["error"] or current["roster"][6])

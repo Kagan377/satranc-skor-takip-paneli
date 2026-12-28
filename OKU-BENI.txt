@@ -1,124 +1,32 @@
-V9 ile yayın hazırlama
+Skor Masası · V10
 
-Windows x64 taşınabilir pakette ZIP'in tamamını yazılabilir bir klasöre çıkar ve SkorPaneli.exe dosyasına çift tıkla. Pakette Python 3.12.10 çalışma ortamı bulunur. Sunucunun konsolunu yayın boyunca açık tut. Uygulama imzasızdır. GitHub kaynak arşivini kullananlar için Python ile kurulum aşağıdadır.
+OBS için yerel satranç skor paneli. Başlangıçta örnek puanlar gösterilir. Yayın öncesinde doğru turnuvayı seçip Kontrol et ile veriyi doğrula.
 
-- Yerleşim. Kompakt şerit varsayılan ayardır. Sahne modunda OBS tarayıcı kaynağını 1920 × 1080 yap. Paneli sürükle veya sağ alt köşeden boyutlandır. Ekran görüntüsü eklersen düzenleyicide çakışmaları gözle kontrol edebilirsin. Referans görseli kaydedilmez, OBS'ye gönderilmez. Diğer OBS kaynakları bağımsız kalır.
-- Görünüm. Klasik, Modern, Minimal ve Dikey şablonları deneyebilirsin. Bileşen menüsünden isim, puan, bayrak, sonuç, başlık, alt başlık veya logonun boyut ve kaydırma ayarlarını seç. Büyük kaydırmalar içeriği kırpabilir. Sonucu önizlemede kontrol edip Yayına uygula düğmesine bas.
-- Efektler. Puan artışını renkli vurgu veya kaydırmayla göster. Son maç simgeleri yalnızca Lichess'te tanınan tamamlanmış oyunlar için hesaplanır. Sonuç seçeneğini açtıktan sonra kaynak kontrolünü çalıştır. Sadece puan tablosu olan etkinliklerde sonuç tahmin edilmez. Bu seçenekler ilk açılışta kapalıdır.
-- Oyuncu arama. Önce Oyuncuları ve skorları kontrol et düğmesini kullan. Oyuncular bölümünde turnuva listesini aç, isim veya FIDE ID ile ara. Federasyon, unvan ve puan aralığıyla filtreleyip tek tek ya da toplu ekle. Profil başına en fazla 16 oyuncu gösterilir.
-- Bağlantı. Panel son tablo ve liste alım zamanını, varsa Lichess denemelerinin süresini ve hatalarını gösterir. Bunlar maçın bitişinden yayına kadar geçen süreyi ölçmez.
-- Geçmiş. Her turnuvada son 30 oyuncu listesi veya skor değişikliği yerel olarak saklanır. Geri alma bir önceki listeyi ve puanları yükleyip otomatik takibi durdurur. Taslağı önce kaydet veya yenileyerek iptal et.
-- Profil aktarımı. Dışa aktarılan JSON dosyası tüm turnuva ayarlarını, oyuncuları, puanları ve kullanılan özel logoları içerir. Paylaşmadan önce içeriği kontrol et. İçe aktarma tüm profilleri taslakta değiştirir ve otomatik kontrolü kapatır. Önce kendi yedeğini al. Skor geçmişi aktarılmaz.
+Kurulum
 
-V8'den geçerken eski sunucuyu kapat, skorlar.json ve logos klasörünü yedekle ve yeni klasöre kopyala. Panel ve OBS tarayıcı kaynağını yenile.
+1. Windows x64 taşınabilir paketini yazılabilir bir klasöre tamamen çıkar. SkorPaneli.exe dosyasını aç. Paket Python 3.12.10 içerir ve imzasızdır. GitHub kaynak kodu arşivini kullanıyorsan bilgisayarında Python 3 kurulu olmalı. Windows'ta BASLAT.bat, macOS veya Linux'ta python3 server.py ile başlat.
+2. Kontrol paneli http://127.0.0.1:8765/panel adresinde açılır. OBS'de istersen özel tarayıcı paneli olarak da ekleyebilirsin.
+3. OBS Tarayıcı kaynağına http://127.0.0.1:8765/overlay adresini ekle. Varsayılan şerit 800 × 144 piksel. Sahne modunda 1920 × 1080 kullan. Sunucuyu yayın boyunca açık tut.
+4. Eski sürümden geçerken önce eski sunucuyu kapat. skorlar.json dosyası ile logos klasörünü yedekle, yeni klasöre kopyala ve panel ile OBS kaynağını yenile. V9 profil JSON dosyaları içe aktarılabilir. Dosya biçimi uyumluluk için 9 olarak kalır.
 
-OBS SATRANÇ SKOR PANELİ · v9
-=====================
-1. ZIP dosyasını tamamen çıkart.
-2. Python 3 yüklüyse BASLAT.bat'a çift tıkla. Değilse python.org/downloads
-   adresinden Python 3 kur (Add Python to PATH seçeneğini işaretle).
-   macOS/Linux: terminalden python3 server.py çalıştır.
-3. Kontrol paneli tarayıcıda açılır: http://127.0.0.1:8765/panel
-4. OBS > Sources/Kaynaklar > + > Browser/Tarayıcı ekle.
-   URL: http://127.0.0.1:8765/overlay
-   Width/Genişlik: 800, Height/Yükseklik: 144 (veya sahnene uygun).
-   Skor şeridini sürükleyerek yerleştir ve ölçekle.
-5. OBS içinden yönetmek istersen Docks > Custom Browser Docks
-   (Özel Tarayıcı Panelleri) bölümüne ayrı bir panel URL'si ekle:
-   http://127.0.0.1:8765/panel
-   Bu URL'yi sahne kaynağı olarak ekleme.
-6. Başlangıç puanları ekran görüntüsünden örnektir, canlı değildir.
-   Güncel puanlar için otomatik güncellemeyi aç, Rapid Open veya Blitz
-   Open seç, Yayına uygula. Durum alanında güncellemenin başarısını kontrol et.
-   Manuel modda isimleri/puanları düzenle, Yayına uygula.
-7. Son skorlar skorlar.json dosyasına kaydedilir. Yayın boyunca komut
-   penceresi açık kalmalıdır. Kapatınca ağ hizmeti durur.
+Yayın iş akışı
 
-Veri: Chess-Results'taki İstanbul 2026 FIDE Open puan tablosu,
-Rapid turnuva numarası 1562607, Blitz turnuva numarası 1562609.
-Yalnızca kaynağın yayımladığı puanlar alınır; maç biter bitmez güncelleme
-garanti değildir. Varsayılan 60 saniyede bir canlı sonuç kontrolü yapılır (ayar değiştirilebilir). Kaynak erişilemezse
-veya oyuncu adı eşleşmezse son değerler korunur. Kaynak durumunu panelden
-takip et; özellikle turnuva geçişinde manuel doğrulama yap.
-Otomatik modda kaynak adlarını değiştirmediğinden emin ol.
-AI, ücretli API, hesap veya harici paket gerektirmez. Yerel sunucu sadece
-bu bilgisayarda kullanılabilir. Resmî bir FIDE uygulaması değildir.
+- Panel teması üstteki menüden seçilir. Açık, Karanlık, Gradyan, Modern veya Orman seçimi aynı tarayıcıda hatırlanır. OBS görünümünü etkilemez.
+- Skorlar sekmesinde isimlere tıklayarak oyuncu bilgilerini düzenle. Manuel puan girişi otomatik kontrolü taslakta kapatır. Yayına uygula ayarları ve puanları kaydeder. İptal, kaydedilmemiş değişiklikleri siler.
+- Kontrol et taslağı da kaydeder ve seçili turnuvanın yayımlanan sonuçlarını doğrudan yayına aktarır. Başarılı kontrol sonrası Listede ara ile ülke, unvan, FIDE ID, isim ve puan aralığına göre filtrele. En çok 16 oyuncu eklenebilir.
+- Yerleşim sekmesinde kompakt şeridi veya tam sahneyi seç. Sahne modunda paneli sürükle ve köşeden boyutlandır. Çakışma kontrolü için bir ekran görüntüsü yükleyebilirsin. Bu görüntü sadece tarayıcıda kalır. Bileşen ayarları isim, puan, bayrak, sonuç, başlık, alt başlık ve logo için ayrı konum ve boyut sağlar. Büyük kaydırmalar metni kırpabilir.
+- Görünüm sekmesinde Klasik, Minimal, Modern, Dikey, Gece, Okyanus, Kâğıt, Füme ve Bordo stilleri bulunur. Dikey şablon sahne moduna geçer. Renkler ve zemin altında iki renkli gradyan ayarlanabilir. Özel logo PNG, JPEG veya WebP olarak en fazla 2 MB olabilir. Sıfırla oyuncu listesini ve puanları korur.
+- Son maç varsayılan olarak kapalıdır. Açıp kaynak kontrolü yapınca yalnızca eşleşen kesinleşmiş Lichess maçları için sonuç gösterilir. Puan farkından sonuç tahmini yapılmaz.
+- Kaynak sekmesinde otomatik kontrolü açabilir, 10/15/30/60 saniye aralığı seçebilir, kaynak durumunu inceleyebilir veya 20 özel turnuva ekleyebilirsin. Chess-Results bağlantısını ya da numarasını ve varsa aynı turnuvanın Lichess yayın adresini gir. Her turnuva kendi profilinde saklanır. Yeni profil mevcut görünüm ile oyuncuları kopyalar ve sıfır puanla manuel modda başlar.
+- Kaynak → Yayın profilleri altında JSON içe ve dışa aktarımı tüm profilleri, oyuncuları, puanları ve kullanılan logoları kapsar. İçe aktarma tüm profilleri taslakta değiştirir ve otomatik kontrolü kapatır. Önce yedek al.
+- Geçmişte turnuva başına son 30 skor veya oyuncu listesi değişikliği tutulur. Geri alma oyuncuları ve puanları geri yükler ve otomatik güncellemeyi durdurur.
 
-YAZI TİPLERİ: Görünüm bölümündeki Yazı tipi seçeneğinden 7 font arasından
-seçim yapıp Yayına uygula butonuna bas. Fontlar pakete dahildir;
-Windows font yüklemesi veya internet gerekmez. Lisanslar fonts klasöründedir.
-Güncelleme: ZIP içindeki dosyaları eski klasöre çıkar ve değiştir.
-Mevcut skorlar.json dosyanı silme. Sunucuyu kapatıp yeniden başlat,
-OBS tarayıcı kaynağını ve kontrol panelini yenile.
-Manuel kontrol düğmesi 10 saniyede bir kullanılabilir.
+Veri kaynakları ve sınırlar
 
-ŞERİT BOYUTU: Görünüm bölümündeki şerit genişliği, yüksekliği ve yazı
-boyutu kaydırıcılarıyla ayarlanır. Şerit üst solda durur; dış alan
-tamamen şeffaftır. Varsayılan 800 px kaynakta 800 × 144 px şerit.
-OBS Tarayıcı kaynağında genişliği 800, yüksekliği 144 yaparsan kırmızı
-seçim kutusu da yalnızca şeridi kapsar. Kaynak yüksekliğini şerit
-yüksekliğinden küçük girmemeye dikkat et.
+Chess-Results resmî tabloyu ve başlangıç listesini sağlar. Panel uzun listelerin tamamını talep eder. Kısmi olduğu tespit edilen listeler yokluk kanıtı sayılmaz. Oyuncunun FIDE ID'si girilmişse kaynakta doğrulanması gerekir. Aksi durumda benzersiz tam ad kullanılır. Listede bulunma, masada oynama garantisi vermez. Eşleşmeyen isimlerin önceki puanı korunur. İstersen Kaynak sekmesinden listede bulunmayanları gizleyebilirsin.
 
-MANUEL TEST: Bir oyuncunun puanını değiştirince taslak önizleme hemen
-güncellenir ve otomatik mod taslakta kapanır. Yayına uygula düğmesi
-gerçek OBS skorunu değiştirir. Oyuncuları ve skorları kontrol et düğmesi otomatik
-mod kapalıyken de son yayınlanmış gerçek puanları getirip uygular.
-Canlı veri alanı kaynak değerlerini, kontrol saatini ve değişiklikleri
-gösterir. Kaynak yayınlamadan skorlar değişmeyebilir.
+Lichess'in numaralı turlarındaki tamamlanmış oyunlar yalnızca resmî tablodan sonraki tek tur için puana eklenir. Kaynakların gecikmesi, eksik masalar, ad yazımları ve hız sınırları anlık sonucu etkiler. Manuel kontrolün ardından 10 saniye bekleme vardır. Otomatik modda puan tablosu en az 25 saniye ve başlangıç listesi 120 saniye önbelleğe alınır. Kaynak durumunda son okuma ve varsa kaynağın yayın zamanı ayrı gösterilir.
 
-CANLI VERİ: Resmî son tur puanı Chess-Results, sonraki turun kesinleşen
-maç sonucu Lichess yayınındaki PGN üzerinden alınır. Yalnızca bir
-sonraki tur eklenir; resmî tablo ilerlediğinde çift puan eklenmez.
-Canlı yayın gecikmesi veya eksik masa verisi nedeniyle sonuç geç gelebilir.
-Panel hangi sonuçların canlı eklendiğini gösterir.
+Yerel sunucu yalnızca 127.0.0.1 adresinde çalışır. Python standart kütüphanesini kullanır. Hesap veya API anahtarı gerekmez. Çevrimdışı testler için python -m unittest -v test_server.py çalıştır. Windows paketini yeniden oluşturmak için Python ve PATH üzerinde Zig 0.13.0 ile python build_windows.py kullan.
 
-UZUN OYUNCU GRUPLARI: Görünüm > Uzun oyuncu grupları bölümünde
-aynı skordaki isimleri alt satırlara böl (varsayılan en fazla 3) veya
-Kayan yazı seç. Kayma hızı ayarlanabilir; puan sabit kalır.
-
-HIZ AYARI: Canlı veri bölümünden 10, 15, 30 veya 60 saniye seçilebilir.
-Varsayılan 60 saniyedir. Resmî tablo gereksiz tekrarları azaltmak için
-daha seyrek kontrol edilir; canlı maç sonucu her seçilen aralıkta kontrol
-edilir. Ağ gecikmesi ve kaynakların yayın gecikmesi gerçek süreyi etkiler.
-
-HIZLI KONTROL: Chess-Results ve Lichess birbirini beklemeden kontrol
-edilir. Resmî tablo veya bir masa grubu cevap verdiğinde sonuçları
-geri kalan kaynakları beklemeden yayına uygular. Bağlantı ve kaynak
-yayın gecikmesine bağlı olarak cevap süresi hâlâ değişebilir.
-
-ORTA BÖLÜM: Görünüm > Orta bölüm alanından başlık ve alt başlığı
-değiştirebilir, ayrı ayrı gizleyebilir, varsayılan satranç simgesi yerine
-PNG/JPEG/WebP (en fazla 2 MB) yükleyebilir veya görseli kaldırabilirsin.
-Görsel boyutu, orta bölüm genişliği, başlık ve oyuncu adı renkleri,
-ayırıcı çizgiler ve orta bölümü tamamen gizleme seçenekleri bulunur.
-Önizlemede anında görünür; Yayına uygula ile OBS'ye aktar.
-Varsayılan görünümü geri yükle düğmesi ilk tasarımı geri getirir,
-oyunculara, skorlara ve canlı veri ayarlarına dokunmaz.
-Yüklenen görseller yerel logos/ klasöründe saklanır.
-
-
-ÖZEL TURNUVA: Canlı veri > Özel turnuva ekle / düzenle alanına turnuva
-adı ile Chess-Results bağlantısı veya turnuva numarasını gir.
-İsteğe bağlı aynı turnuvanın Lichess yayın bağlantısını ekleyebilirsin.
-Turnuvayı ekle / kaydet, ardından Yayına uygula. Rapid ve Blitz
-varsayılan olarak listede kalır. En fazla 20 özel turnuva eklenebilir.
-Her profil kendi oyuncu, skor ve görünüm ayarlarını saklar.
-Yeni profile geçince oyuncular ve görünüm kopyalanır, skorlar sıfırlanır,
-otomatik mod kapalı başlar. Önceki profile dönünce ayarları geri gelir.
-
-OYUNCU DOĞRULAMA: Kaynakta yayımlanan tam adı veya FIDE ID'yi gir.
-Oyuncuları ve skorları kontrol et düğmesi katılımcı ve puan listelerini
-sorgular. FIDE ID girilmişse kaynakta kimlik doğrulanmadan puan uygulanmaz.
-ID yoksa benzersiz tam adla eşleştirilir. Belirsiz eşleşmeler güncellenmez.
-Bulundu durumu listede kayıtlı olmayı ifade eder, o anda masada oynama
-veya çekilmemiş olma garantisi değildir. İstersen listede bulunamadığı
-doğrulanan oyuncuları yayında gizle; eksik kaynakta kesin yokluk varsayılmaz.
-Kaynak erişilemezse son başarılı puanlar ve doğrulama durumları korunabilir.
-
-BAYRAKLAR: Görünüm bölümünden ülke bayraklarını aç/kapat (varsayılan kapalı).
-Oyuncu başına otomatik kaynak federasyonu, elle seçilen ülke veya bayrak
-yok seçilebilir. Yerel bayrak çizimleri internet gerektirmez.
-
-Lichess özel turnuvada aynı turnuvanın doğru yayın bağlantısı ile
-numaralandırılmış turları ve tamamlanmış maçları destekler. Kaynakta
-yayımlanmayan bilgiler için tahminde bulunulmaz.
+Yazı tipi lisansları fonts klasöründe, bayrak lisansı FLAGS-LICENSE.txt dosyasındadır. Bu bağımsız proje FIDE, Chess.com, Chess-Results veya Lichess'in resmî ürünü değildir.

@@ -60,6 +60,36 @@ class ScoreTests(unittest.TestCase):
         rows=s.parse_table('<table><tr><th>No.</th><th></th><th>Name</th><th>FED</th></tr><tr><td>1</td><td>GM</td><td>Ada Example</td><td>TUR</td></tr></table>',True)[0]
         self.assertEqual((rows[0]["title"],rows[0]["fed"]),("GM","TUR"))
 
+    def test_partial_chess_results_does_not_hide(self):
+        roster,_,_,full=s.parse_table(ROSTER+'<a href="?zeilen=99999">Show complete list</a>',True)
+        self.assertFalse(full)
+        self.assertEqual(s.match_player(player("Yeni","Another, Test"),[],roster,full)[0],"unknown")
+
+    def test_fetch_complete_list_first(self):
+        from email.message import Message
+        from io import BytesIO
+        stream=BytesIO(ROSTER.encode())
+        stream.headers=Message()
+        with patch.object(s.urllib.request,"urlopen",return_value=stream) as call:
+            self.assertTrue(s.fetch_table(s.spec_for(s.state),True)[3])
+            self.assertIn("zeilen=99999",call.call_args[0][0].full_url)
+
+    def test_v9_migration_and_gradient(self):
+        original=copy.deepcopy(s.state)
+        original["studio"].pop("gradient")
+        original["studio"].pop("endColor")
+        original["players"][0]["score"]=7.5
+        original["profiles"]["blitz"]=s.profile_snapshot(original)
+        migrated=s.clean(original)
+        self.assertEqual(migrated["players"][0]["score"],7.5)
+        self.assertFalse(migrated["studio"]["gradient"])
+        self.assertFalse(migrated["studio"]["results"])
+        migrated["studio"].update(gradient=True,endColor="#123456")
+        saved=s.clean(migrated)
+        self.assertEqual(saved["studio"]["endColor"],"#123456")
+        self.assertTrue(saved["studio"]["gradient"])
+        self.assertFalse(saved["profiles"]["blitz"]["studio"]["gradient"])
+
     def test_defaults_and_validation(self):
         self.assertFalse(s.state["show_flags"])
         self.assertEqual(s.spec_for(s.state,"rapid")["chess_id"],"1562607")

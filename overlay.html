@@ -95,7 +95,7 @@ function render(s){
  g.titleSize*=a.titleScale/100;g.subSize*=a.subtitleScale/100;if(!vertical)g.markSize*=a.logoScale/100;
  for(const [id,k] of [['title','title'],['subtitle','subtitle'],['mark','logo'],['logo-image','logo']])position($(id),a,k,scale);
  for(const [k,v] of Object.entries({'--w':g.w,'--h':g.h,'--col-gap':g.colGap,'--pad-x':g.padX,'--pad-y':g.padY,'--row-gap':g.rowGap,'--inner-gap':g.innerGap,'--size':Math.max(1,g.size),'--mark-size':g.markSize,'--title-size':g.titleSize,'--sub-size':g.subSize}))band.style.setProperty(k,v+'px');
- band.style.background=s.background+Math.round(s.opacity*2.55).toString(16).padStart(2,'0');band.style.setProperty('--accent',s.accent);
+ const alpha=Math.round(s.opacity*2.55).toString(16).padStart(2,'0');band.style.background=a.gradient?'linear-gradient(115deg,'+s.background+alpha+','+a.endColor+alpha+')':s.background+alpha;band.style.setProperty('--accent',s.accent);
  const brand=$('brand'),mode=s.logo_mode||'knight';
  const visible=s.center_visible!==false&&(mode!=='none'||(s.show_title!==false&&s.title)||(s.show_subtitle!==false&&s.subtitle));
  brand.hidden=!visible;
@@ -131,5 +131,5 @@ function render(s){
 }
 async function tick(){try{let d=await (await fetch('/api/state',{cache:'no-store'})).json(),v=JSON.stringify(d.state);if(v!==last){last=v;if(!previewState)render(d.state)}}catch{}finally{setTimeout(tick,850)}}
 if(isPreview)addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==parent||e.data?.type!=='score-preview')return;previewState=e.data.state||null;if(previewState)render(previewState);else if(last)render(JSON.parse(last))});
-addEventListener('resize',()=>{if(previewState)render(previewState);else if(last)render(JSON.parse(last))});tick();
+addEventListener('resize',()=>{if(previewState)render(previewState);else if(last)render(JSON.parse(last))});if(!isPreview)tick();
 </script></body></html>

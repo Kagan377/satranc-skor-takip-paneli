@@ -24,4 +24,4 @@ if __name__=="__main__":
         launcher=Path(tmp)/"SkorPaneli.exe"
         subprocess.run(["zig","cc","-target","x86_64-windows-gnu","-Os","-municode","launcher.c","-o",str(launcher)],cwd=root,check=True)
         with urllib.request.urlopen(url,timeout=90) as res:runtime=res.read()
-        package(runtime,launcher,root/"SkorPaneli-v9-Windows-x64.zip")
+        package(runtime,launcher,root/"SkorPaneli-v10-Windows-x64.zip")
