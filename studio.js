@@ -122,17 +122,42 @@ for(const id of layers)$(id).onchange=()=>{
  if(!s)return;
  s.studio[id]=$(id).checked;changed();preview()
 };
+let testTimer=null;
+function finishEffect(){
+ clearTimeout(testTimer);testTimer=null;
+ $('canvas').classList.remove('testing');
+ $('tryEffect').textContent='Efektleri dene';
+ $('tryEffect').setAttribute('aria-pressed','false');
+}
+$('tryEffect').onclick=()=>{
+ if(testTimer!==null){preview();return}
+ if(!s)return;
+ const sample=copy(s);
+ const visible=sample.players.filter(p=>p.name.trim()&&!(sample.hide_missing&&p.presence==='missing'));
+ if(!visible.length){notice('Önce görünür bir oyuncu ekle.');return}
+ const fallback=sample.studio.effect==='off';
+ sample.demoEffect=true;
+ $('tryEffect').textContent='Testi bitir';
+ $('tryEffect').setAttribute('aria-pressed','true');
+ $('canvas').classList.add('testing');
+ $('frame').contentWindow.postMessage({type:'score-preview',state:sample,baseline:s},location.origin);
+ notice(fallback?'Önizleme · Efekt kapalı, örnek renk vurgusu':'Önizleme · Yayın puanları değişmez');
+ testTimer=setTimeout(preview,Math.max(2200,sample.studio.duration+450));
+};
 function preview(){
  if(!s)return;const a=s.studio,scene=a.mode==='scene',board=$('board'),frame=$('frame'),h=$('handle');
  for(const id of layers){
   const n=$(id);n.checked=!!a[id];n.disabled=id!=='clearBG'&&!s.center_visible
  }
+ const restore=testTimer!==null;
+ if(restore)finishEffect();
+ $('tryEffect').disabled=false;
  $('canvas').classList.toggle('scene',scene);document.querySelector('aside').classList.toggle('large',scene);
  const w=board.clientWidth;
  frame.style.height=(scene?w*9/16:Math.max(48,Math.ceil(w*s.width_pct*s.height_ratio/10000)))+'px';
  board.style.backgroundImage=scene&&refs[s.event]?'url('+refs[s.event]+')':'';board.style.backgroundSize=scene&&refs[s.event]?'100% 100%':'20px 20px';
  h.hidden=!scene||page!==1;Object.assign(h.style,{left:a.x/19.2+'%',top:a.y/10.8+'%',width:a.w/19.2+'%',height:a.h/10.8+'%'});
- frame.contentWindow?.postMessage({type:'score-preview',state:s},location.origin);
+ frame.contentWindow?.postMessage({type:'score-preview',state:s,restore},location.origin);
  $('undo').disabled=!log().length||s.event!==live?.state.event;
  if(!dirty){$('commit').disabled=true;$('cancel').hidden=true;$('state').textContent=s.auto?'Otomatik kontrol açık':'Manuel mod'}
 }
@@ -250,7 +275,7 @@ function appearance(){
  if(a.results)content.append(group('Son maç biçimi',row('Gösterim',a,'resultStyle',{symbol:'✓ / = / ×',letter:'G / B / M',number:'1 / ½ / 0'}),row('Galibiyet',a,'win','color'),row('Beraberlik',a,'draw','color'),row('Mağlubiyet',a,'loss','color')));
  content.append(group('Renkler ve zemin',row('Zemin',s,'background','color'),row('Gradyan',a,'gradient','checkbox','İki renk arasında yumuşak geçiş oluşturur.',true),...(a.gradient?[row('İkinci renk',a,'endColor','color')]:[]),row('Puan',s,'accent','color'),row('Oyuncu adı',s,'names_color','color'),row('Başlık',s,'brand_color','color'),range('Opaklık',s,'opacity',0,100,'%','Düşük değerlerde şeridin arkasındaki görüntü daha çok görünür.'),range('Köşe yuvarlaklığı',a,'radius',0,90,' px')),
  group('Başlık ve logo',row('Orta bölümü göster',s,'center_visible','checkbox'),row('Başlığı göster',s,'show_title','checkbox'),row('Başlık',s,'title','text'),row('Alt başlığı göster',s,'show_subtitle','checkbox'),row('Alt başlık',s,'subtitle','text'),row('Görsel',s,'logo_mode',{knight:'Satranç atı',image:'Özel görsel',none:'Yok'},'',true),...(s.logo_mode==='image'?[file('Logo',uploadLogo),btn('Logoyu sil',()=>{changed();s.imageData='';s.logo_id='';s.logo_mode='none';redraw()},'text')]:[]),range('Görsel boyutu',s,'logo_scale',8,85),range('Orta bölüm genişliği',s,'center_width',12,50,'%','Şeritten başlık ve logo için ayrılan paydır.',.5),row('Ayırıcı çizgiler',s,'center_dividers','checkbox')),
- group('Puan animasyonu',row('Efekt',a,'effect',{off:'Kapalı',pulse:'Renk vurgusu',slide:'Yukarı kaydır'},'Puan arttığında oyuncunun yanında artış miktarını gösterir.'),range('Süre',a,'duration',300,5000,' ms','1000 ms bir saniyedir.',100),row('Vurgu rengi',a,'flash','color')))
+ group('Puan animasyonu',row('Efekt',a,'effect',{off:'Kapalı',pulse:'Renk vurgusu',slide:'Yukarı kaydır'},'Artış miktarı puanın sağında belirip kaybolur. İsimler efekt sırasında yer değiştirmez.'),range('Süre',a,'duration',300,5000,' ms','1000 ms bir saniyedir.',100),row('Diğer puan artışları',a,'flash','color','Doğrulanan sonuçlarda galibiyet yeşil, beraberlik sarı, mağlubiyet kırmızıdır. Elle girilen puan artışlarında bu renk kullanılır.')))
 }
 function historyView(){
  let b=btn('Geri al',undo,'outline');b.disabled=!log().length;content.append(div('action',E('h2',{textContent:'Skor geçmişi'}),b));let list=div('');list.id='history';

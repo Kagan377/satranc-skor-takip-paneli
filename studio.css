@@ -52,3 +52,9 @@ select,.outline,input:not([type=checkbox],[type=range],[type=color]),.steps inpu
 #quick label:has(:disabled){opacity:.55;cursor:default}
 #quick #layersInfo{margin-left:auto}
 @media(max-width:540px){#quick{display:grid;grid-template-columns:1fr auto auto;gap:0 6px}#quick label:first-child{grid-column:1/3}#quick #layersInfo{grid-area:1/3}#quick label:nth-child(3){grid-column:2/4}#quick label{min-height:32px;font-size:12px}}
+
+#tryEffect{color:var(--red);white-space:nowrap;font-size:13px;border:1px solid var(--edge);border-radius:6px;min-height:34px}
+#tryEffect[aria-pressed=true]{background:var(--soft);color:var(--softInk)}
+#event{flex:1;min-width:0}
+#canvas.testing{outline:2px dashed var(--red)}
+@media(max-width:450px){#tryEffect{font-size:12px;padding:0 6px}aside .tools .icon{width:32px}#event{font-size:13px}}

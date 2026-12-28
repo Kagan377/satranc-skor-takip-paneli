@@ -512,7 +512,7 @@ def run_cycle(spec,token,interval,forced):
         with cycle_lock:current["roster"]=new_roster;publish()
         if live:live.result()
         if next_live:next_live.result()
-        if fresh and fresh[1] and spec["anchors"] and state["studio"]["results"] and live_key(spec,fresh[1]) not in LIVE_CACHE and time.time()>=LICHESS_BACKOFF:
+        if fresh and fresh[1] and spec["anchors"] and (state["studio"]["results"] or state["studio"]["effect"]!="off") and live_key(spec,fresh[1]) not in LIVE_CACHE and time.time()>=LICHESS_BACKOFF:
             enrich_live(spec,fresh[1]-1)
         if not current["base"] and not current["roster"][5]:raise ValueError(current["error"] or current["roster"][6])
         publish(True)
