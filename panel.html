@@ -22,7 +22,7 @@ const $=id=>document.getElementById(id);let draft=null,dirty=false,saving=false,
 $('url').textContent=location.origin+'/overlay';
 function showPreview(){if(!draft)return;resizePreview(draft);$('preview-heading').textContent=dirty?'Taslak önizleme · henüz yayında değil':'Yayın görünümü';$('overlay-preview').contentWindow?.postMessage({type:'score-preview',state:dirty?draft:null},location.origin)}
 $('overlay-preview').addEventListener('load',showPreview);
-function changed(){dirty=true;$('feedback').textContent='Yayımlanmamış değişiklikler var.';showPreview()}
+function changed(){if(draft&&$('players').dataset.showResults!==String(draft.studio.results))drawPlayers();dirty=true;$('feedback').textContent='Yayımlanmamış değişiklikler var.';showPreview()}
 function scoreChanged(){if(draft.auto){draft.auto=false;$('auto').checked=false;}changed();$('feedback').textContent='Manuel puan değişti · otomatik mod taslakta kapalı.'}
 function el(tag,attrs={}){let e=document.createElement(tag);for(let [k,v] of Object.entries(attrs))e[k]=v;return e}
 let flagMeta={countries:[]},eventFormEditing=false;
@@ -74,14 +74,14 @@ $('event-add').onclick=()=>{
 };
 $('event-remove').onclick=()=>{if(!draft||!draft.event.startsWith('cr-'))return;const id=draft.event;switchEvent('rapid');draft.custom_events=draft.custom_events.filter(e=>e.id!==id);delete draft.profiles[id];syncFields();changed();$('feedback').textContent='Özel turnuva taslaktan kaldırıldı. Yayına uygula ile kaydet.'};
 const presenceLabels={unchecked:'Kontrol edilmedi',found:'Bulundu',missing:'Listede yok',ambiguous:'Doğrulama gerekli',unknown:'Kaynak belirsiz'};
-function drawPlayers(){if(!draft)return;const nodes=draft.players.map((p,i)=>{
+function drawPlayers(){if(!draft)return;$('players').dataset.showResults=String(draft.studio.results);const nodes=draft.players.map((p,i)=>{
  const outer=el('div',{className:'player-card'}),r=el('div',{className:'player-line'});
  let name=el('input',{value:p.name,placeholder:'Yayın adı',title:'Yayın adı'}),source=el('input',{value:p.source,placeholder:'Soyadı, Adı',title:'Kaynakta tam ad'}),fide=el('input',{value:p.fide_id||'',placeholder:'FIDE ID',inputMode:'numeric',maxLength:12,title:'FIDE ID (isteğe bağlı)'}),pts=el('input',{value:p.score,inputMode:'decimal',placeholder:'Puan',title:'Puan'});
  let flag=el('select',{title:'Oyuncu bayrağı'});flag.append(el('option',{value:'auto',textContent:'Otomatik (kaynak)'}),el('option',{value:'none',textContent:'Bayrak yok'}),...flagMeta.countries.map(c=>el('option',{value:c.code,textContent:c.code+' · '+c.name})));
  if(p.flag_country&&!Array.from(flag.options).some(o=>o.value===p.flag_country))flag.append(el('option',{value:p.flag_country,textContent:p.flag_country}));
  flag.value=p.flag_country||'auto';flag.onchange=()=>{p.flag_country=flag.value;changed()};
  let statusLine=el('div',{className:'player-status'}),pill=el('span'),detail=el('span');
- const updatePresence=()=>{let v=p.presence||'unchecked';pill.className='presence-pill presence-'+v;pill.textContent=presenceLabels[v]||presenceLabels.unchecked;detail.textContent=(p.last_result?(p.result_round+'. tur · '+({win:'Galibiyet',loss:'Mağlubiyet',draw:'Beraberlik'})[p.last_result]+' · '):'')+(p.presence_detail||'')+(p.country?' · '+p.country:'')};
+ const updatePresence=()=>{let v=p.presence||'unchecked';pill.className='presence-pill presence-'+v;pill.textContent=presenceLabels[v]||presenceLabels.unchecked;detail.textContent=(draft.studio.results&&p.last_result?(p.result_round+'. tur · '+({win:'Galibiyet',loss:'Mağlubiyet',draw:'Beraberlik'})[p.last_result]+' · '):'')+(p.presence_detail||'')+(p.country?' · '+p.country:'')};
  updatePresence();statusLine.append(pill,detail);
  name.oninput=()=>{p.name=name.value;changed()};source.oninput=()=>{p.source=source.value;resetPresence(p);updatePresence();changed()};
  fide.oninput=()=>{fide.value=fide.value.replace(/\D/g,'');p.fide_id=fide.value;resetPresence(p);updatePresence();changed()};pts.oninput=()=>{p.score=pts.value;p.last_result="";scoreChanged()};
