@@ -14,6 +14,11 @@ LOGO_PATTERN = re.compile(r"[a-f0-9]{64}\.(png|jpg|webp)")
 HOST, PORT = "127.0.0.1", 8765
 MANUAL_REFRESH_COOLDOWN=10
 OFFICIAL_CACHE={}
+ROSTER_CACHE={}
+FLAG_META=json.loads((ROOT/"flags.json").read_text(encoding="utf-8"))
+FLAG_CODES={c["code"] for c in FLAG_META["countries"]}
+FED_CODES={c["alpha3"]:c["code"] for c in FLAG_META["countries"]}
+FED_CODES.update(dict(GER="DE",ENG="GB",SCO="GB",WLS="GB",NIR="GB",NED="NL",SUI="CH",CRO="HR",DEN="DK",GRE="GR",POR="PT",SLO="SI",INA="ID",PHI="PH",VIE="VN",MAS="MY",MGL="MN",UAE="AE",KSA="SA",KUW="KW",SRI="LK",BAN="BD",NEP="NP",CAM="KH",MYA="MM",CHI="CL",PAR="PY",URU="UY",IRI="IR",BIH="BA",MNE="ME",KOS="XK",RSA="ZA",TPE="TW",HKG="HK",SUD="SD",PLE="PS",ALG="DZ",BUL="BG",LAT="LV",CZE="CZ",ROU="RO",UGA="UG"))
 INTERVALS=(10,15,30,60)
 EVENTS = {"rapid":"1562607", "blitz":"1562609"}
 BROADCASTS={"rapid":("QPqdheug","1ZIhM5nO"),"blitz":("vHMreyUz","J5hTt4CV")}
@@ -31,19 +36,24 @@ PLAYERS = [
  ("Vahap", "Sanal, Vahap", 3), ("Taylan", "Ince, Taylan Ruzgar", 2.5)]
 DEFAULT = dict(title="FIDE WORLD RAPID & BLITZ", subtitle="İSTANBUL · 2026",
  event="rapid", auto=False, group=True, background="#142b24", accent="#a9e4bc", opacity=95, font="Arial", refresh_interval=60, names_mode="wrap", names_per_row=3, scroll_speed=34, width_pct=100, height_ratio=18, text_pct=100,
- center_visible=True, show_title=True, show_subtitle=True, center_dividers=True, center_width=27.5, logo_mode="knight", logo_id="", logo_scale=17, names_color="#ffffff", brand_color="#ffffff",
- players=[dict(name=n, source=s, score=v) for n,s,v in PLAYERS])
-APPEARANCE_KEYS = tuple(k for k in DEFAULT if k not in ("event","auto","refresh_interval","players"))
+ center_visible=True, show_title=True, show_subtitle=True, center_dividers=True, center_width=27.5, logo_mode="knight", logo_id="", logo_scale=17, names_color="#ffffff", brand_color="#ffffff", show_flags=False, hide_missing=False,
+ players=[dict(name=n, source=s, score=v, fide_id="",flag_country="TR",country="",presence="unchecked",presence_detail="") for n,s,v in PLAYERS])
+PROFILE_KEYS = tuple(k for k in DEFAULT if k!="event")
+APPEARANCE_KEYS = tuple(k for k in PROFILE_KEYS if k not in ("auto","refresh_interval","players","hide_missing"))
+BUILTIN_NAMES={"rapid":"İstanbul 2026 · Rapid Open","blitz":"İstanbul 2026 · Blitz Open"}
 LOCK = threading.RLock()
+def profile_snapshot(data):
+    return {k:copy.deepcopy(data[k]) for k in PROFILE_KEYS}
 def save():
+    state["profiles"][state["event"]]=profile_snapshot(state)
     temp = STATE_FILE.with_suffix(".tmp")
     temp.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
     os.replace(temp, STATE_FILE)
-def clean(data):
+def clean_profile(data):
     out = copy.deepcopy(DEFAULT)
     for k in ("title","subtitle"): out[k] = str(data.get(k,out[k]))[:90]
-    out["event"] = data.get("event") if data.get("event") in EVENTS else "rapid"
-    for k in ("auto","group","center_visible","show_title","show_subtitle","center_dividers"): out[k] = bool(data.get(k,out[k]))
+    out.pop("event",None)
+    for k in ("auto","group","center_visible","show_title","show_subtitle","center_dividers","show_flags","hide_missing"): out[k] = bool(data.get(k,out[k]))
     for k in ("background","accent","names_color","brand_color"):
         value = str(data.get(k,out[k]))
         if re.fullmatch(r"#[0-9a-fA-F]{6}",value): out[k]=value
@@ -68,11 +78,62 @@ def clean(data):
         score=float(str(p.get("score",0)).replace(",","."))
         if not 0 <= score <= 100: raise ValueError("Geçersiz puan")
         name=str(p.get("name","")).strip()[:48]
-        if name: out["players"].append(dict(name=name,source=str(p.get("source","")).strip()[:100],score=score))
+        fide=str(p.get("fide_id","")).strip()
+        if fide and not re.fullmatch(r"[0-9]{1,12}",fide): raise ValueError("FIDE ID yalnızca rakam içermeli.")
+        flag=str(p.get("flag_country","auto")).upper()
+        if flag not in FLAG_CODES: flag="none" if flag=="NONE" else "auto"
+        if name: out["players"].append(dict(name=name,source=str(p.get("source","")).strip()[:100],score=score,fide_id=fide,
+          flag_country=flag,country="",presence="unchecked",presence_detail=""))
     return out
+def chess_id(value):
+    text=str(value).strip()
+    if re.fullmatch(r"[0-9]{1,12}",text): return text
+    u=urlsplit(text if "://" in text else "https://"+text)
+    host=u.hostname or ""
+    if u.scheme not in ("http","https") or not (host=="chess-results.com" or re.fullmatch(r"(?:www|s[0-9]+)\.chess-results\.com",host)):
+        raise ValueError("Chess-Results turnuva bağlantısı veya numarası gir.")
+    m=re.fullmatch(r"/tnr([0-9]{1,12})\.aspx/?",u.path,re.I)
+    if not m: raise ValueError("Chess-Results bağlantısında tnr...aspx turnuva numarası bulunamadı.")
+    return m.group(1)
+def lichess_anchor(value):
+    value=str(value).strip()
+    if not value: return None
+    u=urlsplit(value if "://" in value else "https://"+value)
+    if u.scheme not in ("http","https") or u.hostname not in ("lichess.org","www.lichess.org"): raise ValueError("Geçerli bir Lichess yayın bağlantısı gir.")
+    parts=u.path.strip("/").split("/")
+    if len(parts) not in (3,4) or parts[0]!="broadcast" or not re.fullmatch(r"[A-Za-z0-9]{8}",parts[-1]):
+        raise ValueError("Lichess turnuva veya tur yayın bağlantısı gerekli.")
+    return ("tour:" if len(parts)==3 else "round:")+parts[-1]
+def clean(data):
+    registry={}; raw=data.get("custom_events",[])
+    if not isinstance(raw,list) or len(raw)>20: raise ValueError("En fazla 20 özel turnuva eklenebilir.")
+    for item in raw:
+        cid=chess_id(item.get("chess_url",""))
+        key="cr-"+cid
+        title=str(item.get("name","")).strip()[:100] or "Turnuva "+cid
+        link=str(item.get("lichess_url","")).strip()[:500]
+        lichess_anchor(link)
+        registry[key]=dict(id=key,name=title,chess_url="https://chess-results.com/tnr"+cid+".aspx",lichess_url=link)
+    out=clean_profile(data);out["custom_events"]=list(registry.values())
+    valid=set(EVENTS)|set(registry)
+    out["event"]=data.get("event") if data.get("event") in valid else "rapid"
+    profiles=data.get("profiles",{})
+    out["profiles"]={k:clean_profile(v) for k,v in profiles.items() if k in valid and isinstance(v,dict)} if isinstance(profiles,dict) else {}
+    out["profiles"][out["event"]]=profile_snapshot(out)
+    return out
+def spec_for(data,event=None):
+    event=event or data["event"]
+    if event in EVENTS:
+        return dict(key=event,chess_id=EVENTS[event],anchors=tuple("round:"+a for a in BROADCASTS[event]),limit=ROUND_LIMIT[event])
+    item=next((x for x in data["custom_events"] if x["id"]==event),None)
+    if not item:raise ValueError("Özel turnuva bulunamadı.")
+    anchor=lichess_anchor(item["lichess_url"])
+    return dict(key=event,chess_id=chess_id(item["chess_url"]),anchors=(anchor,) if anchor else (),limit=None)
+def fresh_status():
+    return dict(ok=False,text="Henüz kaynak kontrol edilmedi.",round=None,checked=None,updated=None,busy=False,missing=[],source_scores={},matched_scores={},source_updated=None,changes=[],live_round=None,live_note=None,live_bonus={},official_checked=None,official_note=None,next_check=None,roster_checked=None,roster_note=None)
 try: state = clean(json.loads(STATE_FILE.read_text(encoding="utf-8")))
-except (OSError, ValueError, TypeError, KeyError): state = copy.deepcopy(DEFAULT)
-status = dict(ok=False, text="Henüz kaynak kontrol edilmedi.", round=None, checked=None, updated=None, busy=False, missing=[], source_scores={}, source_updated=None, changes=[], live_round=None, live_note=None, live_bonus={}, official_checked=None, official_note=None, next_check=None)
+except (OSError, ValueError, TypeError, KeyError): state = clean(DEFAULT)
+status=fresh_status()
 manual_requested=False
 generation=0
 WAKE=threading.Event()
@@ -101,62 +162,91 @@ class TableParser(HTMLParser):
         elif tag=="tr" and self.row is not None:
             self.rows.append(self.row); self.row=None; self.cell=None
 
-def parse_standings(html):
-    p=TableParser(); p.feed(html)
-    scores={}; columns=None
+def parse_table(html, roster=False):
+    p=TableParser();p.feed(html)
+    records=[];columns=None
+    def column(keys,options):
+        return next((i for i,k in enumerate(keys) if k in options),None)
     for row in p.rows:
         keys=[norm(x) for x in row]
-        if "name" in keys and any(x in keys for x in ("pts","points","score")):
-            columns=(keys.index("name"), next(i for i,x in enumerate(keys) if x in ("pts","points","score")))
-            continue
-        if columns:
-            ni,si=columns
-            if max(ni,si)>=len(row): continue
-            name=row[ni]; score=row[si].strip().replace(",",".").replace("½",".5")
-            if not name or not re.fullmatch(r"\d+(?:\.\d+)?",score): continue
-            val=float(score)
-            if 0<=val<=30: scores[norm(name)]=val
-    # Read the actual ranking heading, never the list of navigation links for all rounds.
+        ni=column(keys,("name","player","playername","namefirstname"))
+        si=column(keys,("pts","points","score","point"))
+        fi=column(keys,("fideid","fideno","fideident","fideidnumber"))
+        ci=column(keys,("fed","federation","country"))
+        sn=column(keys,("sno","stno","startno","startnumber","no","nr"))
+        if ni is not None and (si is not None or (roster and (fi is not None or ci is not None or sn is not None))):
+            columns=(ni,si,fi,ci,sn);continue
+        if not columns:continue
+        ni,si,fi,ci,sn=columns
+        if len(row)<=ni:continue
+        def cell(i):return row[i].strip() if i is not None and i<len(row) else ""
+        name=cell(ni)
+        if not name or not any(c.isalpha() for c in name):continue
+        score=None
+        if si is not None:
+            val=cell(si).replace(",",".").replace("½",".5")
+            if re.fullmatch(r"(?:[0-9]+(?:\.[0-9]+)?|\.5)",val):
+                score=float(val)
+                if not 0<=score<=100:score=None
+        if not roster and score is None:continue
+        fide=cell(fi);fide=fide if re.fullmatch(r"[0-9]{1,12}",fide) and int(fide)>0 else ""
+        start=cell(sn);start=start if re.fullmatch(r"[0-9]{1,8}",start) else ""
+        fed=cell(ci).upper()
+        country=FED_CODES.get(fed,fed if fed in FLAG_CODES else "")
+        if country not in FLAG_CODES:country=""
+        if roster and not (start or fide or re.fullmatch(r"[A-Z]{2,3}",fed)):continue
+        rec=dict(name=name,score=score,fide_id=fide,start=start,country=country)
+        if rec not in records:records.append(rec)
+    if not records:raise ValueError("Başlangıç listesi okunamadı." if roster else "Puan tablosu henüz yayımlanmamış veya okunamadı.")
     round_num=None
     for heading in p.headings:
-        match=re.search(r"Rank(?:ing)?(?:\s+list)?\s+after\s+(?:Round|Rd\.)\s*(\d+)",heading,re.I)
-        if match: round_num=int(match.group(1))
-    source_update=re.search(r"Last\s+update\s*(\d{1,2}\.\d{1,2}\.\d{4}\s+\d{1,2}:\d{2}(?::\d{2})?)"," ".join(p.words),re.I)
-    if len(scores)<5: raise ValueError("Puan tablosu okunamadı.")
-    if round_num is not None and max(scores.values())>round_num: round_num=None
-    return scores, round_num, source_update.group(1) if source_update else None
-
-def fetch(event):
+        m=re.search(r"(?:Rank(?:ing)?(?:\s+list)?|Standings)\s+after\s+(?:Round|Rd\.)\s*(\d+)",heading,re.I)
+        if m:round_num=int(m.group(1))
+    words=" ".join(p.words)
+    updated=re.search(r"Last\s+update\s*(\d{1,2}\.\d{1,2}\.\d{4}\s+\d{1,2}:\d{2}(?::\d{2})?)",words,re.I)
+    if round_num is not None and any(r["score"] is not None and r["score"]>round_num for r in records):round_num=None
+    # Explicit pagination/count shortfall means absence must not be inferred.
+    partial=bool(re.search(r"\bPage\s+\d+\s+(?:of|/)\s+[2-9]\d*|Next page",words,re.I))
+    total=re.search(r"(?:Number of players|Total players|Participants)\s*:?\s*(\d+)",words,re.I)
+    if total and int(total.group(1))>len(records):partial=True
+    return records,round_num,updated.group(1) if updated else None,not partial
+def fetch_table(spec,roster=False):
     errors=[]
     for host in ("s3.chess-results.com","chess-results.com"):
-        url=f"https://{host}/tnr{EVENTS[event]}.aspx?lan=1&art=1&flag=30"
+        url=f"https://{host}/tnr{spec['chess_id']}.aspx?lan=1&art={0 if roster else 1}&flag=30"
         try:
-            req=urllib.request.Request(url,headers={"User-Agent":"OBSChessScore/1.0", "Accept":"text/html","Cache-Control":"no-cache","Pragma":"no-cache"})
+            req=urllib.request.Request(url,headers={"User-Agent":"OBSChessScore/1.0","Accept":"text/html","Cache-Control":"no-cache","Pragma":"no-cache"})
             with urllib.request.urlopen(req,timeout=6) as r:
-                html=r.read(4_000_000).decode(r.headers.get_content_charset() or "utf-8",errors="replace")
-            return parse_standings(html)
+                html=r.read(6_000_000).decode(r.headers.get_content_charset() or "utf-8",errors="replace")
+            return parse_table(html,roster)
         except urllib.error.HTTPError as ex:
-            if ex.code==429: raise ValueError("Chess-Results hız sınırına ulaşıldı; sonraki kontrolde tekrar denenecek.")
+            if ex.code==429:raise ValueError("Chess-Results hız sınırı; sonraki kontrolde tekrar denenecek.")
             errors.append(str(ex))
-        except Exception as ex: errors.append(str(ex))
+        except Exception as ex:errors.append(str(ex))
     raise ValueError("Kaynak okunamadı: "+errors[-1][:160])
-
-def fetch_cached(event,interval,force=False):
-    """Refresh the official table less frequently than lightweight live results."""
-    cached=OFFICIAL_CACHE.get(event)
+def fetch_cached(spec,interval,force=False):
+    key=spec["chess_id"];cached=OFFICIAL_CACHE.get(key)
     now=time.time()
     if cached and not force and now-cached[0]<max(25,interval):
-        return (*cached[1],cached[0],"Resmî tablo önbellekten; canlı maç sonucu ayrıca kontrol ediliyor.")
+        return (*cached[1],cached[0],"Resmî tablo önbellekten; varsa canlı maçlar ayrıca kontrol ediliyor.")
     try:
-        data=fetch(event)
+        data=fetch_table(spec)
         if cached and cached[1][1] is not None and (data[1] is None or data[1]<cached[1][1]):
             return (*cached[1],cached[0],"Kaynak eski tur döndürdü; son başarılı resmî veri korunuyor.")
-        OFFICIAL_CACHE[event]=(time.time(),data)
-        return (*data,OFFICIAL_CACHE[event][0],None)
+        OFFICIAL_CACHE[key]=(time.time(),data)
+        return (*data,OFFICIAL_CACHE[key][0],None)
     except Exception:
-        if cached:
-            return (*cached[1],cached[0],"Resmî tabloya ulaşılamadı; son başarılı resmî veri korunuyor.")
+        if cached:return (*cached[1],cached[0],"Resmî tabloya ulaşılamadı; son başarılı resmî veri korunuyor.")
         raise
+def fetch_roster(spec,force=False):
+    key=spec["chess_id"];cached=ROSTER_CACHE.get(key);now=time.time()
+    if cached and not force and now-cached[0]<120:return (*cached[1],cached[0],True,None)
+    try:
+        data=fetch_table(spec,True);ROSTER_CACHE[key]=(time.time(),data)
+        return (*data,ROSTER_CACHE[key][0],True,None)
+    except Exception as ex:
+        if cached:return (*cached[1],cached[0],False,"Katılımcı listesi yenilenemedi; önceki liste gösteriliyor.")
+        return [],None,None,False,None,False,"Katılımcı listesine ulaşılamadı: "+str(ex)[:100]
 
 def lichess_get(path, kind):
     global LICHESS_BACKOFF
@@ -171,7 +261,8 @@ def lichess_get(path, kind):
 
 def find_rounds(anchor):
     if anchor in ROUND_MAP: return ROUND_MAP[anchor]
-    d=json.loads(lichess_get("/api/broadcast/-/-/"+anchor,"application/json"))
+    kind,aid=anchor.split(":",1)
+    d=json.loads(lichess_get(("/api/broadcast/" if kind=="tour" else "/api/broadcast/-/-/")+aid,"application/json"))
     tour=d.get("tour",{})
     rounds=d.get("rounds") or tour.get("rounds")
     if not rounds:
@@ -182,7 +273,7 @@ def find_rounds(anchor):
         rounds=data.get("rounds") or data.get("tour",{}).get("rounds")
     out={}
     for r in rounds or []:
-        m=re.fullmatch(r"Round\s*(\d+)",str(r.get("name","")).strip(),re.I)
+        m=re.fullmatch(r"(?:Round|Rd\.?|Tur)\s*(\d+)(?:\s*[-–:]\s*.*)?",str(r.get("name","")).strip(),re.I)
         rid=r.get("id")
         if m and isinstance(rid,str) and re.fullmatch(r"[A-Za-z0-9]{8}",rid): out[int(m.group(1))]=rid
     if not out: raise ValueError("Lichess tur listesi okunamadı.")
@@ -217,121 +308,166 @@ def parse_pgn_results(pgn,round_num):
     flush()
     return games
 
-def combine_live(event,round_num,scores,players,failures=0,progress=None):
-    if round_num is None or round_num>=ROUND_LIMIT[event]:
-        return scores,{},None,"Canlı ek tur hesaplanmadı; resmî puanlar gösteriliyor."
-    next_round=round_num+1
-    with LIVE_LOCK:
-        per_board=copy.deepcopy(LIVE_CACHE.get((event,next_round),{}))
-    player_values={}
+def player_key(p):
+    return "id:"+p["fide_id"] if p.get("fide_id") else "name:"+norm(p.get("source",""))
+def enrich_ranking(ranking,roster):
+    result=[]
+    for r in ranking:
+        by_num=[v for v in roster if r["start"] and v["start"]==r["start"] and name_key(v["name"])==name_key(r["name"])]
+        matches=by_num or [v for v in roster if name_key(v["name"])==name_key(r["name"])]
+        m=matches[0] if len(matches)==1 else None
+        result.append({**r,"fide_id":r["fide_id"] or (m["fide_id"] if m else ""), "country":r["country"] or (m["country"] if m else "")})
+    return result
+def match_player(player,ranking,roster,roster_complete):
+    # Presence from start list OR ranking; unique matches only, never apply a conflicting FIDE ID.
+    fid=player.get("fide_id","");source=player.get("source","")
+    def find(rows):
+        if fid:
+            hits=[r for r in rows if r["fide_id"]==fid]
+            if hits:return hits
+        if not source:return []
+        exact=[r for r in rows if norm(r["name"])==norm(source)]
+        return exact or [r for r in rows if name_key(r["name"])==name_key(source)]
+    r=find(ranking);v=find(roster)
+    if len(r)>1 or len(v)>1:return "ambiguous","Birden fazla eşleşme; FIDE ID gir.",None,None
+    rec=r[0] if r else None;entry=v[0] if v else None
+    if fid and any(x and x["fide_id"] and x["fide_id"]!=fid for x in (rec,entry)):
+        return "ambiguous","İsim ve FIDE ID uyuşmuyor.",None,None
+    if fid and rec and entry and name_key(rec["name"])!=name_key(entry["name"]):
+        return "ambiguous","Puan ve katılımcı listesi farklı oyuncuları gösteriyor.",None,None
+    if fid and (rec or entry) and not any(x and x["fide_id"]==fid for x in (rec,entry)):
+        return "unknown","FIDE ID kaynakta doğrulanamadı; skor değiştirilmedi.",None,None
+    if fid and rec and rec["fide_id"]!=fid:
+        # The roster has verified the identity, but the ranking row cannot safely be attached.
+        rec=None
+    if rec or entry:
+        verified=fid and any(x and x["fide_id"]==fid for x in (rec,entry))
+        detail="FIDE ID ile eşleşti." if verified else ("Tam ad ile eşleşti; FIDE ID kaynakta görünmüyor." if fid else "Tam ad ile eşleşti.")
+        if rec is None:detail+=" Puan tablosunda henüz skor yok."
+        return "found",detail,rec,entry or rec
+    if not fid and not source:return "unchecked","Tam ad veya FIDE ID gir.",None,None
+    if fid and roster_complete and any(not r["fide_id"] for r in roster):
+        return "unknown","Başlangıç listesinde tüm FIDE ID'ler yayımlanmamış.",None,None
+    if roster_complete:return "missing","Okunan başlangıç listesinde eşleşme yok.",None,None
+    return "unknown","Katılımcı listesi tam doğrulanamadı.",None,None
+def live_key(spec,round_num):
+    return (spec["key"],tuple(spec["anchors"]),round_num)
+def live_bonus_for(spec,round_num,matched,ranking):
+    if round_num is None or not spec["anchors"] or (spec["limit"] is not None and round_num>=spec["limit"]):return {}
+    with LIVE_LOCK: per_board=copy.deepcopy(LIVE_CACHE.get(live_key(spec,round_num+1),{}))
+    vals={}
     for games in per_board.values():
-        for white,black,wv,bv in games:
-            player_values.setdefault(white,set()).add(wv)
-            player_values.setdefault(black,set()).add(bv)
-    combined=dict(scores);bonus={}
-    for source in players:
-        vals=player_values.get(name_key(source),set());key=norm(source)
-        if key in combined and len(vals)==1 and combined[key]<=round_num:
-            value=next(iter(vals));combined[key]+=value;bonus[source]=value
-    note=f"Lichess {next_round}. tur · {len(bonus)} takip edilen kesinleşmiş sonuç"
-    if progress is not None: note+=f" · {progress}/2 masa grubu kontrol edildi."
-    if failures: note+=f" · {failures} masa grubu okunamadı; teyitli sonuçlar korunuyor."
-    return combined,bonus,next_round,note
-
-def enrich_live(event,round_num,scores,players,on_progress=None):
-    # Independent board groups are read sequentially to respect Lichess rate limits.
-    if round_num is None or round_num>=ROUND_LIMIT[event]:
-        return combine_live(event,round_num,scores,players)
-    next_round=round_num+1;cache_key=(event,next_round);failures=0
-    for count,anchor in enumerate(BROADCASTS[event],1):
+        for w,b,wv,bv in games:
+            vals.setdefault(w,set()).add(wv);vals.setdefault(b,set()).add(bv)
+    # Multiple ranking players with equivalent names cannot be resolved safely by PGN name alone.
+    count={}
+    for v in ranking:
+        if v:count[name_key(v["name"])]=count.get(name_key(v["name"]),0)+1
+    out={}
+    for key,r in matched.items():
+        if r and r["score"] is not None and r["score"]<=round_num:
+            nk=name_key(r["name"]);v=vals.get(nk,set())
+            if len(v)==1 and count[nk]==1:out[key]=next(iter(v))
+    return out
+def enrich_live(spec,round_num,on_progress=None):
+    if round_num is None or not spec["anchors"] or (spec["limit"] is not None and round_num>=spec["limit"]):return
+    next_round=round_num+1;failures=0;key=live_key(spec,next_round)
+    for count,anchor in enumerate(spec["anchors"],1):
         try:
             rid=find_rounds(anchor).get(next_round)
-            if not rid: raise ValueError("Bir sonraki tur bulunamadı.")
+            if not rid:raise ValueError("Bir sonraki tur bulunamadı.")
             pgn=lichess_get("/api/broadcast/round/"+rid+".pgn?clocks=false&comments=false","application/x-chess-pgn")
             results=parse_pgn_results(pgn,next_round)
             if results:
                 with LIVE_LOCK:
-                    per_board=LIVE_CACHE.setdefault(cache_key,{})
-                    merged={(g[0],g[1]):g for g in per_board.get(anchor,[])}
-                    merged.update({(g[0],g[1]):g for g in results})
-                    per_board[anchor]=list(merged.values())
-        except Exception:
-            failures+=1
-        if on_progress: on_progress(failures,count)
-    return combine_live(event,round_num,scores,players,failures,2)
-
-def apply_source(scores,round_num,source_updated,event,token,live_bonus=None,live_round=None,live_note=None,official_checked=None,official_note=None,complete=True,baseline=None):
+                    board=LIVE_CACHE.setdefault(key,{})
+                    merged={(g[0],g[1]):g for g in board.get(anchor,[])};merged.update({(g[0],g[1]):g for g in results});board[anchor]=list(merged.values())
+        except Exception:failures+=1
+        if on_progress:on_progress(failures,count)
+def apply_source(spec,token,base,roster_data,complete=True,progress=None,baseline=None,ranking_error=None):
     with LOCK:
-        if token!=generation or state["event"]!=event: return
-        if round_num is not None and status["round"] is not None and round_num<status["round"]:
-            raise ValueError("Kaynak eski tur döndürdü; önceki skorlar korundu.")
-        missing=[]; matched=0; changes=[]; source_scores={}
-        for player in state["players"]:
-            key=norm(player["source"])
-            if key in scores:
-                old=(baseline or {}).get(player["source"],player["score"]); new=scores[key]; matched+=1
-                source_scores[player["source"]]=new
-                if old!=new: changes.append(dict(name=player["name"],before=old,after=new))
-                player["score"]=new
-            else: missing.append(player["name"])
-        if state["players"] and matched==0: raise ValueError("Hiçbir oyuncu eşleşmedi; kaynak adlarını kontrol et.")
-        save()
-        now=time.time()
-        status.update(ok=not missing,text=f"{matched} oyuncu eşleşti · {len(changes)} puan değişti"+(" · Eksik: "+", ".join(missing) if missing else ""),
-          round=round_num,checked=now if complete else status["checked"],updated=now,busy=not complete,missing=missing,source_scores=source_scores,source_updated=source_updated,changes=changes,live_bonus=live_bonus or {},live_round=live_round,live_note=live_note,official_checked=official_checked,official_note=official_note)
-
-def run_cycle(event,token,players,interval,forced):
-    # The two providers can run independently. Publish results as each becomes ready.
-    # Never run multiple simultaneous Lichess requests.
-    with LOCK: baseline={p["source"]:p["score"] for p in state["players"]}
-    cached=OFFICIAL_CACHE.get(event)
-    current={"base":(*cached[1],cached[0],"Son bilinen resmî veri") if cached else None}
+        if token!=generation or state["event"]!=spec["key"]:return
+        ranking,r,source_updated,_,official_checked,official_note=base if base else ([],None,None,False,None,ranking_error)
+        roster,_,_,full,roster_checked,roster_fresh,roster_note=roster_data if roster_data else ([],None,None,False,None,False,"Katılımcı listesi bekleniyor…")
+        if r is not None and status["round"] is not None and r<status["round"]:raise ValueError("Kaynak eski tur döndürdü; önceki skorlar korundu.")
+        ranking=enrich_ranking(ranking,roster)
+        results={};matched={}
+        for p in state["players"]:
+            key=player_key(p);res=match_player(p,ranking,roster,full and roster_fresh);results[key]=res
+            if res[0]=="found" and res[2]:matched[key]=res[2]
+        bonus=live_bonus_for(spec,r,matched,ranking)
+        missing=[];changes=[];scores={};by_key={};found=0
+        for p in state["players"]:
+            key=player_key(p);presence,detail,rec,entry=results[key]
+            # An incomplete/unavailable list never hides anyone or changes known scores.
+            if presence=="unknown" and p.get("presence") in ("found","missing","ambiguous") and not roster_fresh:
+                detail="Son doğrulama korunuyor · kaynak güncel değil."
+                presence=p["presence"]
+            p["presence"]=presence;p["presence_detail"]=detail
+            if entry and entry.get("country"):p["country"]=entry["country"]
+            if presence=="found":found+=1
+            if presence=="missing":missing.append(p["name"])
+            if rec and rec["score"] is not None:
+                new=rec["score"]+bonus.get(key,0);old=(baseline or {}).get(key,p["score"])
+                if new!=old:changes.append(dict(name=p["name"],before=old,after=new))
+                p["score"]=new;by_key[key]=new;scores[p["source"] or p["fide_id"]]=new
+        save();now=time.time()
+        live_round=r+1 if r is not None and spec["anchors"] and (spec["limit"] is None or r<spec["limit"]) else None
+        live_note=f"Lichess {live_round}. tur · {len(bonus)} kesinleşmiş sonuç" if live_round is not None else ("Lichess bağlantısı eklenmedi; yalnızca Chess-Results kullanılıyor." if not spec["anchors"] else "Canlı ek tur hesaplanmadı.")
+        if progress and live_round is not None:live_note+=f" · {progress[1]}/{len(spec['anchors'])} yayın grubu kontrol edildi"+(f" · {progress[0]} grup okunamadı." if progress[0] else ".")
+        status.update(ok=bool(base or roster_fresh),text=f"{found}/{len(state['players'])} oyuncu doğrulandı · {len(changes)} puan değişti"+(f" · {len(missing)} eşleşmedi" if missing else ""),
+          round=r if base else status["round"],checked=now if complete else status["checked"],updated=now if by_key else status["updated"],busy=not complete,missing=missing,
+          source_scores=scores,matched_scores=by_key,source_updated=source_updated,changes=changes,live_bonus={p["source"] or p["fide_id"]:bonus[player_key(p)] for p in state["players"] if player_key(p) in bonus},live_round=live_round,live_note=live_note,official_checked=official_checked,official_note=official_note,roster_checked=roster_checked,roster_note=roster_note)
+        if ranking_error:status["text"]+=" · Puan tablosu okunamadı; son puanlar korunuyor."
+def run_cycle(spec,token,interval,forced):
+    # Three independent sources; use official scores as soon as available.
+    with LOCK:baseline={player_key(p):p["score"] for p in state["players"]}
+    cached=OFFICIAL_CACHE.get(spec["chess_id"]);roster_cached=ROSTER_CACHE.get(spec["chess_id"])
+    current={"base":(*cached[1],cached[0],"Son bilinen resmî veri") if cached else None,
+      "roster":(*roster_cached[1],roster_cached[0],False,"Önceki katılımcı listesi") if roster_cached else None,"progress":None,"error":None}
     cycle_lock=threading.RLock()
-    last_progress={"round":None,"failures":0,"count":0}
     def publish(complete=False):
         with cycle_lock:
-            base=current["base"]
-            if base is None:return
-            scores,r,source_updated,ch,note=base
-            active_progress=last_progress["round"]==r
-            combined,bonus,live_round,live_note=combine_live(event,r,scores,players,last_progress["failures"] if active_progress else 0,last_progress["count"] if active_progress else None)
-            apply_source(combined,r,source_updated,event,token,bonus,live_round,live_note,ch,note,complete,baseline)
-    def live_job(base):
-        scores,r,*_=base
-        def on_progress(failures,count):
+            if current["base"] is not None or current["roster"] is not None:
+                apply_source(spec,token,current["base"],current["roster"],complete,current["progress"],baseline,current["error"])
+    def live_job(round_num):
+        if round_num is None:return
+        def progress(failures,count):
             with cycle_lock:
-                last_progress.update(round=r,failures=failures,count=count)
-                publish(False)
-        return enrich_live(event,r,scores,players,on_progress)
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        official_job=pool.submit(fetch_cached,event,interval,forced)
-        initial=current["base"]
-        live_job_future=pool.submit(live_job,initial) if initial is not None and initial[1] is not None else None
-        fresh=official_job.result()
-        with cycle_lock:
-            current["base"]=fresh
-            publish(False)  # official data can appear before the slower second source
-        if live_job_future: live_job_future.result()
-        if not live_job_future or (initial[1]!=fresh[1] and fresh[1] is not None):
-            live_job(fresh)
+                if current["base"] and current["base"][1]==round_num:
+                    current["progress"]=(failures,count);publish()
+        enrich_live(spec,round_num,progress)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        of=pool.submit(fetch_cached,spec,interval,forced);rf=pool.submit(fetch_roster,spec,forced)
+        initial=current["base"];live=pool.submit(live_job,initial[1]) if initial and initial[1] is not None and spec["anchors"] else None
+        try:
+            fresh=of.result()
+            with cycle_lock:current["base"]=fresh;publish()
+        except Exception as ex:
+            fresh=None;current["error"]=str(ex)
+        new_roster=rf.result()
+        with cycle_lock:current["roster"]=new_roster;publish()
+        if live:live.result()
+        if fresh and fresh[1] is not None and (not live or initial[1]!=fresh[1]):live_job(fresh[1])
+        if not current["base"] and not current["roster"][5]:raise ValueError(current["error"] or current["roster"][6])
         publish(True)
     with LIVE_LOCK:
-        current_key=(event,fresh[1]+1) if fresh[1] is not None else None
-        for key in list(LIVE_CACHE):
-            if key[0]==event and key!=current_key: del LIVE_CACHE[key]
+        keep=live_key(spec,current["base"][1]+1) if current["base"] and current["base"][1] is not None else None
+        for k in list(LIVE_CACHE):
+            if k[0]==spec["key"] and k!=keep:del LIVE_CACHE[k]
 
 def loop():
     global generation,manual_requested
     while True:
         started=time.monotonic()
         with LOCK:
-            active=state["auto"]; event=state["event"]; token=generation; players=[p["source"] for p in state["players"]]
+            active=state["auto"]; spec=spec_for(state); token=generation
             interval=state["refresh_interval"]; forced=manual_requested
             run=active or forced; manual_requested=False
             if run: status.update(busy=True,text="Bağlantılar kontrol ediliyor…",next_check=None)
         if run:
             try:
-                run_cycle(event,token,players,interval,forced)
+                run_cycle(spec,token,interval,forced)
             except Exception as ex:
                 with LOCK:
                     if token==generation:
@@ -362,6 +498,10 @@ class Handler(BaseHTTPRequestHandler):
             self.reply((ROOT/"fonts.css").read_bytes(),"text/css")
         elif path.startswith("/fonts/") and path[7:] in FONT_FILES:
             self.reply((ROOT/"fonts"/path[7:]).read_bytes(),"font/ttf")
+        elif path=="/flags.png":
+            self.reply((ROOT/"flags.png").read_bytes(),"image/png")
+        elif path=="/flags.json":
+            self.reply((ROOT/"flags.json").read_bytes())
         elif path=="/api/defaults":
             self.reply({k:DEFAULT[k] for k in APPEARANCE_KEYS})
         elif path.startswith("/logos/") and LOGO_PATTERN.fullmatch(path[7:]) and (LOGO_DIR/path[7:]).is_file():
@@ -390,24 +530,28 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply({"ok":True,"logo_id":name})
             elif path=="/api/state":
                 n=int(self.headers.get("Content-Length",0))
-                if not 0<n<100_000: raise ValueError("Geçersiz veri boyutu")
+                if not 0<n<400_000: raise ValueError("Geçersiz veri boyutu")
                 data=clean(json.loads(self.rfile.read(n)))
                 with LOCK:
-                    changed_event=state["event"]!=data["event"]
+                    changed_event=state["event"]!=data["event"] or spec_for(state)!=spec_for(data)
                     changed_auto=state["auto"]!=data["auto"]
                     changed_interval=state["refresh_interval"]!=data["refresh_interval"]
-                    if changed_event:
-                        status.update(round=None,checked=None,updated=None,missing=[],source_scores={},source_updated=None,changes=[],live_round=None,live_note=None,live_bonus={},official_checked=None,official_note=None,next_check=None,ok=False)
-                    if data["auto"] and not changed_event:
+                    old={player_key(p):p for p in state["players"]}
+                    changed_players=set(old)!=set(player_key(p) for p in data["players"])
+                    if changed_event:status.clear();status.update(fresh_status())
+                    if not changed_event:
                         for player in data["players"]:
-                            if player["source"] in status["source_scores"]:
-                                player["score"]=status["source_scores"][player["source"]]
-                    state=data; generation+=1
+                            key=player_key(player);prev=old.get(key)
+                            if prev and prev["source"]==player["source"] and prev["fide_id"]==player["fide_id"]:
+                                for k in ("presence","presence_detail","country"):player[k]=prev[k]
+                            if data["auto"] and key in status["matched_scores"] and prev and prev["source"]==player["source"]:
+                                player["score"]=status["matched_scores"][key]
+                    state=data;generation+=1
                     status.update(busy=False)
-                    if changed_event or changed_auto:
-                        status["text"]="Otomatik güncelleme bekleniyor…" if state["auto"] else "Manuel mod · tek seferlik kaynak kontrolü yapabilirsin."
+                    if changed_event or changed_auto or changed_players:
+                        status["text"]="Otomatik güncelleme bekleniyor…" if state["auto"] else "Manuel mod · oyuncuları ve skoru tek seferlik kontrol edebilirsin."
                     save()
-                    if changed_event or changed_auto or changed_interval or (state["auto"] and not status["checked"]): WAKE.set()
+                    if changed_event or changed_auto or changed_interval or changed_players or (state["auto"] and not status["checked"]):WAKE.set()
                 self.reply({"ok":True})
             elif path=="/api/refresh":
                 with LOCK:

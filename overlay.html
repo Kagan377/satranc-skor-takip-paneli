@@ -5,9 +5,10 @@
 .row{display:flex;align-items:center;gap:var(--inner-gap,8px);line-height:1.04;white-space:nowrap;min-width:0;font-size:var(--size,22px);font-weight:800}
 .names{min-width:0;flex:1;overflow:hidden;white-space:nowrap;position:relative}.name-text{display:inline-block;white-space:nowrap}.ticker-track{display:inline-flex;width:max-content;gap:var(--ticker-gap,24px);will-change:transform;animation:score-ticker var(--ticker-duration,12s) linear infinite}.ticker-track .name-text{flex:none}@keyframes score-ticker{from{transform:translateX(0)}to{transform:translateX(calc(0px - var(--ticker-distance,100px)))}}.points{flex-shrink:0;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums;min-width:1.65em;text-align:right}
 .brand{min-width:0;max-height:100%;text-align:center;border-left:1px solid #ffffff31;border-right:1px solid #ffffff31;padding:0 var(--inner-gap,8px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--row-gap,3px);overflow:hidden}
-.logo-image{display:block;object-fit:contain;max-width:100%;height:var(--mark-size);width:auto;max-height:100%;flex-shrink:1;min-height:0}.mark{font-family:Arial,Helvetica,sans-serif;font-size:var(--mark-size,16px);line-height:1;color:var(--accent)}#title{font-size:var(--title-size,16px);font-weight:800;line-height:1.06;letter-spacing:.015em;overflow-wrap:anywhere;max-width:100%}#subtitle{font-size:var(--sub-size,10px);color:#ffffffbd;letter-spacing:.06em;line-height:1.12;max-width:100%;overflow-wrap:anywhere}
+.logo-image{display:block;object-fit:contain;max-width:100%;height:var(--mark-size);width:auto;max-height:100%;flex-shrink:1;min-height:0}.player-flag{display:inline-block;width:1.25em;height:.9375em;vertical-align:-.08em;margin-right:.14em;background-image:url(/flags.png);background-repeat:no-repeat;border-radius:.08em}.mark{font-family:Arial,Helvetica,sans-serif;font-size:var(--mark-size,16px);line-height:1;color:var(--accent)}#title{font-size:var(--title-size,16px);font-weight:800;line-height:1.06;letter-spacing:.015em;overflow-wrap:anywhere;max-width:100%}#subtitle{font-size:var(--sub-size,10px);color:#ffffffbd;letter-spacing:.06em;line-height:1.12;max-width:100%;overflow-wrap:anywhere}
 </style></head><body><div id="band"><div class="side" id="left"></div><div class="brand" id="brand"><div id="mark" class="mark">♞</div><img id="logo-image" class="logo-image" hidden alt=""><div id="title"></div><div id="subtitle"></div></div><div class="side" id="right"></div></div><script>
-const $=id=>document.getElementById(id);let last='',previewState=null,renderVersion=0;
+const $=id=>document.getElementById(id);let last='',previewState=null,renderVersion=0,flagMeta=null,flagMap={};
+fetch('/flags.json').then(r=>r.json()).then(d=>{flagMeta=d;flagMap=Object.fromEntries(d.countries.map(x=>[x.code,x]));if(previewState)render(previewState);else if(last)render(JSON.parse(last))}).catch(()=>{});
 const isPreview=new URLSearchParams(location.search).get('preview')==='1';
 const fmt=n=>Number(n).toLocaleString('tr-TR',{maximumFractionDigits:2});
 function geometry(s,vw,vh,count){
@@ -19,9 +20,9 @@ function geometry(s,vw,vh,count){
   markSize:Math.min(h*(s.logo_scale??17)/100,w*.22),titleSize:Math.min(h*.16*scale,w*.03*scale),subSize:Math.min(h*.10*scale,w*.018*scale)};
 }
 function makeRows(s){
- const list=s.players.filter(p=>p.name.trim()).map(p=>({...p,score:Number(String(p.score).replace(',','.'))||0})).sort((a,b)=>b.score-a.score);
+ const list=s.players.filter(p=>p.name.trim()&&!(s.hide_missing&&p.presence==='missing')).map(p=>({...p,score:Number(String(p.score).replace(',','.'))||0})).sort((a,b)=>b.score-a.score);
  const groups=[];
- for(const p of list){let r=s.group?groups.find(r=>r.score===p.score):null;if(r)r.names.push(p.name);else groups.push({score:p.score,names:[p.name]});}
+ for(const p of list){let r=s.group?groups.find(r=>r.score===p.score):null;if(r)r.names.push(p);else groups.push({score:p.score,names:[p]});}
  const limit=Math.max(1,Math.min(3,Number(s.names_per_row??3)));
  const groupedRows=groups.map(r=>{
   if(!s.group||s.names_mode==='scroll')return [r];
@@ -39,8 +40,10 @@ function makeRows(s){
 }
 function fitNames(s){
  for(const n of document.querySelectorAll('.names')){
-  const text=n.dataset.label||'';n.style.fontSize='';n.replaceChildren();
-  const span=document.createElement('span');span.className='name-text';span.textContent=text;n.append(span);
+  n.style.fontSize='';n.replaceChildren();const span=document.createElement('span');span.className='name-text';
+  (n.players||[]).forEach((p,i)=>{if(i)span.append(document.createTextNode(', '));let code=p.flag_country==='auto'?p.country:p.flag_country;
+   if(s.show_flags&&flagMeta&&flagMap[code]){const meta=flagMap[code],f=document.createElement('span');f.className='player-flag';f.title=meta.name;f.setAttribute('aria-label',meta.name);f.style.backgroundSize=(flagMeta.cols*100)+'% '+(flagMeta.rows*100)+'%';f.style.backgroundPosition=(100*meta.x/(flagMeta.cols-1))+'% '+(100*meta.y/(flagMeta.rows-1))+'%';span.append(f)}
+   span.append(document.createTextNode(p.name))});n.append(span);
   const room=n.clientWidth,natural=span.getBoundingClientRect().width;
   if(room<=0||natural<=room+1)continue;
   if(s.group&&s.names_mode==='scroll'){
@@ -77,7 +80,7 @@ function render(s){
  brand.style.maxHeight=Math.max(1,g.h-2*g.padY-3)+'px';
  const elements=[...brand.children].filter(e=>!e.hidden),available=Math.max(1,g.h-2*g.padY-3-(elements.length-1)*g.rowGap);
  if(mode==='image'&&elements.length>1)img.style.maxHeight=Math.round(available*(elements.length===3?.52:.68))+'px';else img.style.maxHeight=available+'px';
- ['left','right'].forEach((id,i)=>{$(id).replaceChildren(...sets[i].map(r=>{let row=document.createElement('div');row.className='row';let n=document.createElement('span');n.className='names';n.dataset.label=r.names.join(', ');n.textContent=n.dataset.label;let p=document.createElement('span');p.className='points';p.textContent=fmt(r.score);row.append(n,p);return row;}));});
+ ['left','right'].forEach((id,i)=>{$(id).replaceChildren(...sets[i].map(r=>{let row=document.createElement('div');row.className='row';let n=document.createElement('span');n.className='names';n.players=r.names;n.dataset.label=r.names.map(p=>p.name).join(', ');n.textContent=n.dataset.label;let p=document.createElement('span');p.className='points';p.textContent=fmt(r.score);row.append(n,p);return row;}));});
  band.style.visibility='visible';
  function fitBrand(){
   if(brand.hidden)return;

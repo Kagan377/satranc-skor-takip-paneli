@@ -1,4 +1,4 @@
-OBS SATRANÇ SKOR PANELİ
+OBS SATRANÇ SKOR PANELİ · v8
 =====================
 1. ZIP dosyasını tamamen çıkart.
 2. Python 3 yüklüyse BASLAT.bat'a çift tıkla. Değilse python.org/downloads
@@ -81,3 +81,30 @@ ayırıcı çizgiler ve orta bölümü tamamen gizleme seçenekleri bulunur.
 Varsayılan görünümü geri yükle düğmesi ilk tasarımı geri getirir,
 oyunculara, skorlara ve canlı veri ayarlarına dokunmaz.
 Yüklenen görseller yerel logos/ klasöründe saklanır.
+
+
+ÖZEL TURNUVA: Canlı veri > Özel turnuva ekle / düzenle alanına turnuva
+adı ile Chess-Results bağlantısı veya turnuva numarasını gir.
+İsteğe bağlı aynı turnuvanın Lichess yayın bağlantısını ekleyebilirsin.
+Turnuvayı ekle / kaydet, ardından Yayına uygula. Rapid ve Blitz
+varsayılan olarak listede kalır. En fazla 20 özel turnuva eklenebilir.
+Her profil kendi oyuncu, skor ve görünüm ayarlarını saklar.
+Yeni profile geçince oyuncular ve görünüm kopyalanır, skorlar sıfırlanır,
+otomatik mod kapalı başlar. Önceki profile dönünce ayarları geri gelir.
+
+OYUNCU DOĞRULAMA: Kaynakta yayımlanan tam adı veya FIDE ID'yi gir.
+Oyuncuları ve skorları kontrol et düğmesi katılımcı ve puan listelerini
+sorgular. FIDE ID girilmişse kaynakta kimlik doğrulanmadan puan uygulanmaz.
+ID yoksa benzersiz tam adla eşleştirilir. Belirsiz eşleşmeler güncellenmez.
+Bulundu durumu listede kayıtlı olmayı ifade eder, o anda masada oynama
+veya çekilmemiş olma garantisi değildir. İstersen listede bulunamadığı
+doğrulanan oyuncuları yayında gizle; eksik kaynakta kesin yokluk varsayılmaz.
+Kaynak erişilemezse son başarılı puanlar ve doğrulama durumları korunabilir.
+
+BAYRAKLAR: Görünüm bölümünden ülke bayraklarını aç/kapat (varsayılan kapalı).
+Oyuncu başına otomatik kaynak federasyonu, elle seçilen ülke veya bayrak
+yok seçilebilir. Yerel bayrak çizimleri internet gerektirmez.
+
+Lichess özel turnuvada aynı turnuvanın doğru yayın bağlantısı ile
+numaralandırılmış turları ve tamamlanmış maçları destekler. Kaynakta
+yayımlanmayan bilgiler için tahminde bulunulmaz.
